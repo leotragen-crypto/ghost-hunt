@@ -12,7 +12,7 @@ button{font:inherit;color:#e6e2d0;background:#2b2d22;border:1px solid #5d604a;bo
 @media(max-width:700px){#msg{left:112px;right:12px;transform:none;width:auto;max-width:none}}@media(pointer:fine){#bF,#bL,#bB,#bT,#bG{display:none}}.xr #hud,.xr #msg{display:none}
 details{margin:0 0 14px}summary{cursor:pointer;padding:8px 0;min-height:44px;color:#d8b36a}#ctl{font-size:13px;line-height:1.6}#ctl b{color:#e6e2d0;font-weight:600}#ctl p{margin:0 0 10px}
 </style></head><body><canvas id="c"></canvas>
-<div id="start"><div><h1>Ghost Hunt</h1><p>The phone rings. Someone is in the house who should not be. Find him, hold him, lock him away.</p><div class="row"><button id="vr" hidden>Play in my real room</button><button id="vh" hidden>Play in the test house</button><button id="flat">Try it on this screen</button></div><small id="noxr" hidden>For VR or your own rooms, open this page in the Quest 3 browser.</small><details><summary>Controls</summary><div id="ctl"></div></details><small>Loud noises and sudden scares. In the headset, clear the floor, keep your real lights on, stay away from stairs, and raise both hands above your head to bring the light back.</small><p id="err" role="alert"></p></div></div>
+<div id="start"><div><h1>Ghost Hunt</h1><p>The phone rings. Someone is in the house who should not be. Find him, hold him, lock him away.</p><div class="row"><button id="vr" hidden>Play in my real room</button><button id="vh" hidden>Play in the test house</button><button id="mic">Turn on voice</button><button id="flat">Try it on this screen</button></div><small id="noxr" hidden>For VR or your own rooms, open this page in the Quest 3 browser.</small><details><summary>Controls</summary><div id="ctl"></div></details><small>Loud noises and sudden scares. In the headset, clear the floor, keep your real lights on, stay away from stairs, and raise both hands above your head to bring the light back.</small><small>Voice is optional: it lets you talk to him through the text reader. It downloads a speech reader once (about 50 MB). The microphone only opens when you press the red button, and what you say stays on your device.</small><p id="err" role="alert"></p></div></div>
 <div id="msg" role="status"></div><div id="hud" hidden><button id="bM">Menu</button><button id="bB">Box</button><button id="bL">Use</button><button id="bT">Tool</button><button id="bG">Gun</button><button id="bF">Fire</button></div><div id="menu" hidden></div>
 <script>
 'use strict';
@@ -867,12 +867,12 @@ const ASK=[['Where are you?','where'],['Are you in this room?','here'],['Who are
 function ask(k){if(TMN.lock>0){say('The terminal is dead. Give it a moment.',2);return}if(TMN.wait>0||TMN.q)return;A.clunk(M.pos(termM()),.6);pulse(0,.5,60);pulse(1,.5,60);GH.anger=clamp(GH.anger+.05);TMN.show='';TMN.yn=0;TMN.wait=rnd(1,2.4);TMN.dirty=true;const pk=a=>a[Math.random()*a.length|0];
 const on=GH.on,lie=Math.random()<.2,hr=roomOf(headP()),gr=roomOf(GH.p),same=on&&hr==gr,d=hd(GH.p,headP()),behind=on&&!inView(GH.p)&&d<3;let a;
 if(k=='where')a=!on?'...':lie?pk(['GONE','UPSTAIRS','OUTSIDE']):behind?'BEHIND YOU':same?(d<2?'VERY CLOSE':'SAME ROOM'):G.rooms&&gr>=0?G.rooms[gr].n:'NEAR';
-if(k=='here')a=on&&(same!=lie)?'#YES':'#NO';if(k=='angry')a=(GH.anger>.5)!=lie?'#YES':'#NO';if(k=='who')a=pk(['THE TENANT','I LIVE HERE','ROOM 417']);if(k=='want')a=pk(['MY HOUSE BACK','YOUR VOICE','GET OUT','THE BOX CLOSED']);if(k=='leave')a=GH.anger>.6?'@':pk(['#NO','NEVER','YOU LEAVE']);TMN.a=a}
-function stepTerm(dt){const p=M.pos(termM());TMN.lock-=dt;TMN.blink+=dt;if(TMN.blink>.5){TMN.blink=0;TMN.cur=!TMN.cur;TMN.dirty=true}
-if(TMN.wait>0){TMN.wait-=dt;if(Math.random()<dt*9){TMN.lit=String.fromCharCode(65+Math.random()*26|0);TMN.dirty=true}if(TMN.wait<=0){const a=TMN.a||'...';TMN.lit='';if(a[0]=='#'){TMN.yn=a=='#YES'?1:2;A.slam(p)}else if(a=='@'){TMN.yn=3;TMN.lock=12;A.slam(p);A.growl(p,.8)}else{TMN.q=a;TMN.t=0}TMN.dirty=true;pulse(0,.35,60)}}
+if(k=='here')a=on&&(same!=lie)?'#YES':'#NO';if(k=='angry')a=(GH.anger>.5)!=lie?'#YES':'#NO';if(k=='who')a=pk(['NOBODY','GUESS','YOU KNOW ME']);if(k=='want')a=pk(['YOUR TORCH','YOUR VOICE','GET OUT','COME CLOSER']);if(k=='leave')a=GH.anger>.6?'@':pk(['#NO','NEVER','YOU LEAVE']);TMN.a=a}
+function stepTerm(dt){const p=M.pos(termM());MIC.step();TMN.lock-=dt;TMN.blink+=dt;if(TMN.blink>.5){TMN.blink=0;TMN.cur=!TMN.cur;TMN.dirty=true}
+if(TMN.wait>0){TMN.wait-=dt;if(Math.random()<dt*9){TMN.lit=String.fromCharCode(65+Math.random()*26|0);TMN.dirty=true}if(TMN.wait<=0){const a=TMN.a||'...';TMN.lit='';if(TMN.act){saysAct(TMN.act);TMN.act=''}if(a[0]=='#'){TMN.yn=a=='#YES'?1:2;A.slam(p)}else if(a=='@'){TMN.yn=3;TMN.lock=12;A.slam(p);A.growl(p,.8)}else{TMN.q=a;TMN.t=0}TMN.dirty=true;pulse(0,.35,60)}}
 else if(TMN.q){TMN.t-=dt;if(TMN.t<=0){const c=TMN.q[0];TMN.q=TMN.q.slice(1);TMN.show+=c;TMN.lit=c;TMN.t=.26;TMN.dirty=true;A.clunk(p,.35);if(hd(headP(),p)<2.5)pulse(0,.18,30);if(!TMN.q)TMN.t=.8}}else if(TMN.lit){TMN.t-=dt;if(TMN.t<=0){TMN.lit='';TMN.dirty=true}}
-TMN.auto-=dt;if(TMN.auto<0){TMN.auto=rnd(60,140);if(GH.on&&!TMN.q&&TMN.lock<=0){TMN.show='';TMN.yn=0;TMN.q=['I SEE YOU','NOT ALONE','TURN AROUND','SHUT THE DOOR'][Math.random()*4|0];TMN.t=0}}}
-function talk(){const S=window.SpeechRecognition||window.webkitSpeechRecognition;if(!S){tell('Voice does not work in this browser yet. Pick a question instead.',3);return}try{const r=new S();r.lang='en-AU';r.onresult=e=>{const t=e.results[0][0].transcript.toLowerCase();say('You asked: '+t,3);ask(/where|which room/.test(t)?'where':/here|this room|with (me|us)/.test(t)?'here':/who|name/.test(t)?'who':/angry|mad|upset/.test(t)?'angry':/leave|go away/.test(t)?'leave':'want')};r.onerror=()=>tell('The microphone is blocked here. Pick a question instead.',3);r.start();say('Listening...',4)}catch(e){tell('Voice is not available here. Pick a question instead.',3)}}
+TMN.auto-=dt;if(TMN.auto<0){TMN.auto=rnd(60,140);if(GH.on&&!TMN.q&&TMN.lock<=0&&TMN.wait<=0&&MIC.st=='off'){TMN.heard='';TMN.show='';TMN.yn=0;TMN.q=['I SEE YOU','NOT ALONE','TURN AROUND','SHUT THE DOOR'][Math.random()*4|0];TMN.t=0}}}
+function talk(){if(MENU.on)toggleMenu();MIC.press()}
 function stepPhone(dt){if(!PH.on)return;const p=M.pos(PH.m);PH.next-=dt;if(PH.ring>0){PH.ring-=dt;PH.t-=dt;if(PH.t<=0){PH.t=2.6;A.ring(p)}if(PH.ring<=0)PH.next=GAME.mode=='hunt'?rnd(80,170):999}else if(PH.next<0&&!PH.up){PH.ring=16;PH.t=0}
 if(PH.up>0){PH.up-=dt;if(PH.up<=0){A.click(p,1);PH.next=rnd(90,180)}}}
 function answer(){const job=gameAnswer();PH.ring=0;PH.up=job?5.5:6;A.clunk(M.pos(PH.m),.5);pulse(0,.6,60);const h=V.mad(headP(),[G.head[0],G.head[1],G.head[2]],-.12);setTimeout(()=>{const r=Math.random();if(job){A.whisper(h,1.1);setTimeout(()=>A.whisper(h,.9),1500);setTimeout(()=>A.click(h,.6),3600)}else if(!GH.on||r<.3){A.whisper(h,.9);say('...just breathing.',3)}else if(r<.6){const gr=roomOf(GH.p);A.whisper(h,.9);0}else{A.moan(h,.7);GH.since=99;if(GH.st=='hidden'||GH.st=='stalk'){const f=headF();GH.tgt=rp(q=>-hd(q,V.mad(headP(),f,-1.6)));GH.p=GH.tgt.slice();GH.dis=1;go('freeze',3)}}},1100)}
@@ -919,11 +919,13 @@ if((TOOL.mt=(TOOL.mt||0)-1)<0&&!camLive()){TOOL.mt=3;const m=monP.x;m.fillStyle=
 const camLive=()=>tl(4).s=='placed'||tl(4).s=='stolen';
 function drawTerm(){const x=termP.x,W=640,H=362,off=G.lsT>0||TMN.lock>0&&TMN.yn!=3;x.fillStyle='#0a0603';x.fillRect(0,0,W,H);x.textAlign='center';const g=(t,X,Y,on,px=38)=>{x.font=`bold ${px}px "Courier New",monospace`;x.fillStyle=on?'#ffe2a0':'#5a3410';if(on){x.shadowColor='#ff9a20';x.shadowBlur=22}x.fillText(t,X,Y);x.shadowBlur=0};if(!off){for(let i=0;i<26;i++){const c=String.fromCharCode(65+i);g(c,38+(i%13)*47,50+(i/13|0)*50,TMN.lit==c)}for(let i=0;i<10;i++)g(String(i),86+i*52,150,TMN.lit==String(i),30);
 [['YES',120,1],['NO',320,2],['GOODBYE',510,3]].forEach(([t,X,k])=>{const on=TMN.yn==k||TMN.wait>0&&k<3&&Math.sin(G.t*18)*(k==1?1:-1)>.3;x.strokeStyle=on?'#ffb347':'#5a3410';x.lineWidth=3;x.strokeRect(X-78,172,156,48);g(t,X,208,on,34)});
-x.fillStyle='#1c0f04';x.fillRect(20,238,600,108);x.strokeStyle='#8a5218';x.strokeRect(20,238,600,108);x.textAlign='left';x.font='bold 48px "Courier New",monospace';x.fillStyle='#ffb347';const s=TMN.show+(TMN.cur?'_':'');x.fillText(s.slice(0,20),36,306);x.fillStyle='rgba(0,0,0,.25)';for(let y=0;y<H;y+=4)x.fillRect(0,y,W,1.5)}termP.up()}
+x.fillStyle='#1c0f04';x.fillRect(20,238,600,108);x.strokeStyle='#8a5218';x.strokeRect(20,238,600,108);x.textAlign='left';x.font='bold 48px "Courier New",monospace';x.fillStyle='#ffb347';{const m=MIC.st;x.fillStyle='#c77a22';x.font='bold 24px "Courier New",monospace';if(m=='off'){if(TMN.heard)x.fillText('YOU: '+TMN.heard,36,266)}x.fillStyle='#ffb347';x.font='bold 48px "Courier New",monospace';
+if(m=='off'){const s=TMN.show+(TMN.cur?'_':'');x.fillText(s.slice(0,20),36,TMN.heard?322:306)}else{x.fillText(m=='rec'?'SPEAK NOW':m=='think'?'LISTENING'+'...'.slice(0,1+(G.t*3|0)%3):m=='load'?'WARMING UP '+MIC.pct+'%':MIC.why,36,m=='rec'?292:306);if(m=='rec'){x.fillStyle='#5a3410';x.fillRect(36,314,568,18);x.fillStyle=MIC.lv>.8?'#ff5a2a':'#ffb347';x.fillRect(36,314,568*MIC.lv,18)}}}x.fillStyle='rgba(0,0,0,.25)';for(let y=0;y<H;y+=4)x.fillRect(0,y,W,1.5)}termP.up()}
 // ---------- context button ----------
 function context(){const h=headP(),see=(p,k=.55)=>V.dot(V.norm(V.sub(p,h)),headF())>k;
 if(vaultPress())return true;
 if(PH.on&&PH.ring>0&&V.dist(h,M.pos(PH.m))<1.7&&see(M.pos(PH.m))){answer();return true}
+if(DK.on){const b=M.pt(termM(),TBTN);if(V.dist(h,b)<1.5&&(see(b,.985)||see(M.pt(termM(),[0,.15,0]),.982))){MIC.press();return true}}
 const L=TOOL.L.filter(t=>((t.s=='placed'||t.s=='fly')&&hd(h,t.p)<=1.3&&see(t.p))||t.s=='wall'&&DK.on&&V.dist(h,t.p)<1.75&&see(t.p,.955)).sort((a,b)=>V.dot(V.norm(V.sub(b.p,h)),headF())-V.dot(V.norm(V.sub(a.p,h)),headF()));const t=L[0];
 if(t&&!(B.s!='belt'&&!['held','heldfull'].includes(B.s)&&t.s!='wall'&&V.dist(h,B.p)<V.dist(h,t.p))){takeTool(t);TOOL.lastK=0;return true}
 if(G.door){const c=V.add(HNG,[Math.cos(G.door.a)*.5,1.1,-Math.sin(G.door.a)*.5]),cl=[-.2,1.1,-2.875];if((hd(h,c)<1.3&&see(c)||hd(h,cl)<1.1&&see(cl))&&B.s!='held'){G.door.a<.5?doorPush(3.6):(G.door.v=-5);pulse(0,.5,60);return true}}return false}
@@ -1004,6 +1006,164 @@ else{const k=PL.hand,o=M.pos(H[k]),d=M.fwd(H[k]),l=Math.hypot(d[0],d[2]);hot=PL.
 if(l>.15){const p=[o[0]+d[0]/l*PL.D+PL.off[0],0,o[2]+d[2]/l*PL.D+PL.off[2]],w=settle(PL.g,inside(o,p),PL.yaw);if(w&&!PL.sn)pulse(k,.6,50);PL.sn=w;if((PL.hb=(PL.hb||0)-dt)<0){PL.hb=.06;pulse(k,.12,20)}}
 pt=V.add(M.pos(PL.g.m),[0,1.1,0]);if(!gr[k]){A.clunk(M.pos(PL.g.m),1);pulse(k,.9,110);PL.g=null;rebuildTri()}}
 if(hot&&hot!=PL.hot)pulse(1,.25,22);PL.hot=hot;PL.pt=PL.g?null:pt;PL.pr=gr.slice();if(done&&!PL.g)placeEnd()}
+// ---------- what you can say to him: phrase | other ways to say it = answers / answers ! what he does ----------
+// {..} answers are worked out from what is really happening
+const SAYS=`how are you|how do you feel|are you okay=COLD/WIDE AWAKE/HUNGRY
+hello|hi|hey there|good evening=HELLO/I HEARD YOU/COME CLOSER
+goodbye|bye|see you later=NOT YET/STAY/YOU CANT GO!slam
+what is your name|tell me your name|do you have a name=NO NAME/FORGOTTEN/YOU CHOOSE
+how old are you|what age are you|when were you born=OLD/VERY OLD/TOO OLD
+are you dead|did you die=YES/ARE YOU/SORT OF
+are you alive|are you living=NOT ANYMORE/PARTLY/NO
+are you a ghost|are you a spirit=WHAT ELSE/YES/LOOK AT ME
+are you real|do you exist=TOUCH ME/YES/ARE YOU
+are you human|were you human=NOT NOW/ONCE/ALMOST
+are you evil|are you bad=YES/ASK AGAIN/A LITTLE
+are you friendly|are you nice|are you good=NO/COME AND SEE/TRY ME
+can you hear me|are you listening=EVERY WORD/YES/LOUD AND CLEAR
+can you see me|do you see me={see}
+can you speak|can you talk|say something=I AM/LISTEN/SHH!whisper
+can you touch me|touch me=NOT YET/I JUST DID/HOLD STILL
+can you move something|move something|throw something=WATCH/FINE!throw
+can you knock|knock for me|knock on the wall|knock three times=LISTEN!knock
+can you walk|walk for me|let me hear your footsteps=LISTEN!steps
+can you open the door|open the door=AFTER YOU/FINE!door
+close the door|shut the door=NO WAY OUT/DONE!shut
+turn off the lights|turn off my torch|lights out=GOOD IDEA/DARKER!dark
+make a noise|make a sound|do something=LIKE THIS/OKAY!any
+show yourself|come out|let me see you|where are you hiding=LOOK HARDER/NO/SOON
+give me a sign|show me a sign|prove it=THERE/LISTEN!any
+how far are you|how far away are you|how close are you|are you close|are you near me={far}
+are you behind me|is he behind me|are you standing behind me={behind}
+are you in front of me|are you ahead of me={front}
+are you next to me|are you beside me={beside}
+are you above me|are you on the roof|are you on the ceiling=LOOK UP/NOT NOW/MAYBE
+are you under the bed|are you in the cupboard|are you in the closet=CHECK/NOT TELLING/OPEN IT
+are you in the wall|are you in the walls=SOMETIMES/PUT YOUR EAR ON IT
+are you outside|are you at the window=INSIDE/CHECK THE WINDOW/NO
+are you moving|are you walking around={moving}
+are you watching me|are you looking at me|do you watch me=ALWAYS/EVERY STEP/YES
+are you following me|why are you following me=YES/YOU ARE SLOW/KEEP WALKING
+what room am i in|which room am i in|where am i={myroom}
+what am i holding|what is in my hand|what do i have={holding}
+how many tools do i have|what tools do i have={tools}
+how many of you are there|are there more of you|are there others=JUST ME/COUNT AGAIN/MORE
+are you alone|is anyone with you=NOW YOURE HERE/NO/NOT TONIGHT
+is anyone here|is anybody here|is somebody there|anybody home|is there anyone here=ME/YES/ONLY ME
+who is with me|who is in this room=LOOK AROUND/ME
+did you do that|was that you=YES/NO THAT WASNT ME/GUESS
+what was that noise|what was that|did you hear that=ME/NOT ME/HEAR WHAT
+did you take my stuff|did you steal my tools|where are my tools|give it back={stolen}
+where is my trap|where is the box|where is my trap box={trap}
+do you like the trap|do you like my box|get in the box|go in the trap=NO/YOU FIRST/TOO SMALL!growl
+are you scared|are you afraid=ARE YOU/OF THE BOX/NO
+are you scared of me|do i scare you|you should be scared=NO/HA HA/CLOSER THEN
+am i scared|do you think i am scared=I HEAR YOUR HEART/YES/VERY
+are you cold|is it cold|why is it so cold=IM THE COLD/VERY/COME CLOSER
+are you hungry|what do you eat=ALWAYS/LIGHT/YOUR BATTERIES
+are you tired|do you sleep|are you asleep={tired}
+are you sad|why are you sad|are you crying=NOT ME/LISTEN/NO!moan
+are you happy=I AM NOW/NOW YES/WITH YOU
+are you lonely|do you want a friend=STAY THEN/NOT ANYMORE
+are you bored=NOT NOW/RUN THEN/PLAY WITH ME
+do you want to play|play a game|lets play hide and seek|hide and seek=YOU COUNT/CLOSE YOUR EYES/I HIDE
+ready or not here i come|i am coming to get you=IM READY/HURRY UP!steps
+i found you|i see you|i can see you|got you=NO YOU DONT/WRONG/LOOK AGAIN
+i am going to catch you|i will catch you|im coming for you=TRY/SLOW DOWN/WE WILL SEE!growl
+i am not scared|i am not afraid|you dont scare me=YOU WILL BE/LIAR/TURN AROUND!growl
+i am scared|i am terrified|please stop=GOOD/I KNOW/DONT RUN
+do you like me|am i your friend=YOURE LOUD/A LITTLE/NO
+do you hate me|why do you hate me=YES/NOT YET/ASK NICELY
+do you know me|do you know my name|what is my name=I DO NOW/YES/I HEARD IT
+will you hurt me|are you going to hurt me|are you dangerous=STAND STILL/MAYBE/NOT YET
+do not hurt me|dont hurt me|leave me alone=THEN LEAVE/NO
+i am sorry|sorry|forgive me=GOOD/TOO LATE/HM!calm
+thank you|thanks=WELCOME/DONT THANK ME
+please|pretty please=NO/ASK PROPERLY
+shut up|be quiet|stop talking=YOU FIRST/NO/SHH!whisper
+you are ugly|you look ugly|youre gross=SO ARE YOU/COME SAY THAT!angry
+you are stupid|you are dumb|youre an idiot=SAY THAT AGAIN/AM I!angry
+you are weak|you are slow|youre bad at this=AM I/WATCH!angry
+you are funny|that is funny|haha=HA HA/I KNOW
+tell me a joke|say something funny=YOUR AIM/YOU/KNOCK KNOCK!knock
+tell me a secret|do you have a secret=YOUR DOORS OPEN/IM CLOSER/NO
+sing for me|sing a song|can you sing=LISTEN!hum
+scream for me|can you scream|scream=OKAY!scream
+whisper to me|can you whisper=COME CLOSE!whisper
+laugh for me|can you laugh=HA HA HA
+what time is it|do you know the time={time}
+what day is it|what year is it=THE LAST ONE/NIGHT/WHO CARES
+how long have you been here|how long have you been there=TOO LONG/ALL NIGHT/BEFORE YOU
+what night is it|which night is it|how many nights={night}
+what are you doing|what are you up to=WAITING/WATCHING/LISTENING
+why are you here|why are you in my house=WHY ARE YOU/I LIKE IT/NO REASON
+how did you get in|how did you get here=YOU LET ME IN/THE DOOR/DOWN THE WALL
+where do you sleep|where do you hide|where is your hiding spot=IN THE DARK/YOUR ROOM/CORNERS
+what do you look like|describe yourself=TALL/LOOK/YOU WONT LIKE IT
+do you have eyes|can i see your eyes=LOOK IN THE DARK/TWO
+do you like the dark|do you like darkness=YES/TURN IT OFF/ITS MINE
+do you like the light|do you hate the light|do you like my torch=NO/TURN IT OFF
+do you like my gun|do you like the beam|are you scared of my gun=IT TICKLES/NO/PUT IT DOWN
+do you like music|what music do you like=LOUDER/NO/HUMMING!hum
+do you like animals|do you like dogs|do you like cats=THEY SEE ME/DOGS BARK
+is my torch going to die|how is my battery|is my battery low={torch}
+should i be worried|should i run|should i leave=YES/WALK/TOO LATE
+should i turn around|should i look behind me={behind}
+can i go to sleep|can i go to bed|good night=LEAVE THE DOOR OPEN/SLEEP WELL/ILL WAIT
+are you lying|do you lie|tell me the truth=NEVER/SOMETIMES/YES
+help me|can you help me|i need help=NO/WHICH WAY/LOOK LEFT
+stop it|stop that|stop doing that=MAKE ME/NO!knock`.split('\n').map((l,id)=>{let act='';const q=l.lastIndexOf('!');if(q>0){act=l.slice(q+1);l=l.slice(0,q)}const i=l.indexOf('=');return{id,ph:l.slice(0,i).split('|'),an:l.slice(i+1).split('/'),act}});
+const OLD6=[['where','where are you|where is he|what room are you in|which room are you in|tell me where you are'],['here','are you in this room|are you in here|are you here with me|are you here|are you with me'],['who','who are you|who is this|who am i talking to'],['want','what do you want|what do you want from me'],['angry','are you angry|are you mad|are you upset|why are you angry'],['leave','will you leave|please leave|go away|leave this house|get out|get out of my house']];
+const STOPW=new Set('a an the is it to of for my me i do did you your are am be that this in on at so and can will with was'.split(' '));
+const norm=s=>s.toLowerCase().replace(/\[.*?\]|\(.*?\)/g,' ').replace(/i'm/g,'i am').replace(/you're/g,'you are').replace(/what's/g,'what is').replace(/where's/g,'where is').replace(/who's/g,'who is').replace(/let's/g,'lets').replace(/n't/g,'nt').replace(/flashlight/g,'torch').replace(/[^a-z0-9 ]/g,'').replace(/\byoure\b/g,'you are').replace(/\bim\b/g,'i am').replace(/\bgonna\b/g,'going to').split(/\s+/).filter(Boolean);
+const LEX=[];for(const s of SAYS)for(const p of s.ph)LEX.push({t:norm(p),s});for(const[k,p]of OLD6)for(const q of p.split('|'))LEX.push({t:norm(q),k});
+const DF={};for(const l of LEX)for(const w of new Set(l.t))DF[w]=(DF[w]||0)+1;const wt=w=>(STOPW.has(w)?.35:1)*Math.log(1+LEX.length/(DF[w]||.6));
+const near1=(a,b)=>{if(a==b)return 1;if(a.length<4||b.length<4||Math.abs(a.length-b.length)>1)return 0;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]==b[j]){i++;j++}else{if(++e>1)return 0;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}}return e+(a.length-i)+(b.length-j)<=1?.8:0};
+function understand(text){const h=norm(text);if(!h.length)return null;const H=h.reduce((s,w)=>s+wt(w),0);let best=null,bs=0;for(const l of LEX){let m=0,tot=0,pos=-1,ord=0;for(const w of l.t){const k=wt(w);tot+=k;let b=0,bi=-1;h.forEach((x,i)=>{const v=near1(w,x);if(v>b||v==b&&v>0&&bi<=pos&&i>pos){b=v;bi=i}});m+=k*b;if(b>0){if(bi>pos)ord+=k;pos=bi}}const rec=m/tot,pre=Math.min(1,m/H),s=rec*.62+pre*.30+.08*ord/tot;if(s>bs){bs=s;best=l}}return bs>.56?{...best,score:bs}:null}
+// ---------- his answers ----------
+function liveAns(k){const on=GH.on,d=on?hd(GH.p,headP()):99,lie=Math.random()<.2,h=headP(),f=headF(),v=on?V.sub(GH.p,h):[0,0,1],n=Math.hypot(v[0],v[2])||1,c=(v[0]*f[0]+v[2]*f[2])/n/(Math.hypot(f[0],f[2])||1);
+if(k=='far')return!on?'...':lie?'FAR AWAY':d<1.5?'TOUCHING YOU':d<3?Math.round(d)+' STEPS':Math.round(d)+' METRES';
+if(k=='behind')return on&&(c<-.4&&d<5)!=lie?'#YES':'#NO';if(k=='front')return on&&(c>.5&&d<5)!=lie?'#YES':'#NO';if(k=='beside')return on&&(d<1.6)!=lie?'#YES':'#NO';
+if(k=='see')return on&&!rayTri(h,V.mul(V.sub(gc(),h),1/(V.len(V.sub(gc(),h))||1)),Math.max(.1,V.len(V.sub(gc(),h))-.3))?'YES I CAN':'NOT FROM HERE';
+if(k=='moving')return on&&GH.spd>.15?'YES':'STANDING STILL';if(k=='myroom')return G.rooms&&roomOf(h)>=0?'THE '+G.rooms[roomOf(h)].n:'WITH ME';
+if(k=='holding')return['held','heldfull'].includes(B.s)?'THE BOX':TOOL.cur>=0?tl(TOOL.cur).n.toUpperCase():TOOL.cur==-1?'A TORCH':GUN.s=='hand'?'A GUN':'NOTHING';
+if(k=='tools'){const q=TOOL.L.filter(t=>t.s=='slot'||t.s=='hand').length;return q?q+' ON YOU':'NONE'}
+if(k=='stolen')return B.s=='stolen'||TOOL.L.some(t=>t.s=='stolen')?'COME AND GET IT':'NOT YET';
+if(k=='trap')return B.s=='stolen'?'I HAVE IT':B.s=='belt'?'ON YOUR HIP':['held','heldfull'].includes(B.s)?'IN YOUR HAND':'ON THE FLOOR';
+if(k=='tired')return GH.tired>.5?'A LITTLE':'NEVER';if(k=='night')return'NIGHT '+GAME.night;if(k=='torch')return G.torchOff?'ITS OFF':GH.on&&d<3?'GOING OUT':'FOR NOW';
+if(k=='time'){const t=new Date();return String(t.getHours()%12||12)+' '+String(t.getMinutes()).padStart(2,'0')}return'...'}
+function saysAct(a){const p=GH.on?GH.p:M.pos(termM()),q=V.add(p,[0,1.2,0]);
+if(a=='any')a=['knock','steps','whisper','throw','hum'][Math.random()*5|0];
+if(a=='knock')A.knock(q,.9);else if(a=='steps'){for(let i=0;i<4;i++)setTimeout(()=>A.foot(p,.8),i*480)}else if(a=='whisper')A.whisper(q,.9);else if(a=='hum'){if(GH.on)GH.hum=8;else A.moan(q,.4)}
+else if(a=='scream')A.scream(q,.8);else if(a=='moan')A.moan(q,.6);else if(a=='growl')A.growl(q,.9);else if(a=='slam')A.slam(q,.7);else if(a=='angry'){GH.anger=clamp(GH.anger+.15);A.growl(q,1.1)}else if(a=='calm')GH.anger=clamp(GH.anger-.12);
+else if(a=='dark'){G.dead=Math.max(G.dead||0,2.5)}else if(a=='door'){if(G.door)doorPush(3,true);else A.creak(q,.8)}else if(a=='shut'){if(G.door&&G.door.a>.1)G.door.v=-5;else A.slam(q,.8)}
+else if(a=='throw'){const t=TOOL.L.filter(t=>t.s=='placed'&&!t.wall)[0];if(t){t.body.push([rnd(-1.4,1.4),1.6,rnd(-1.4,1.4)],[rnd(-6,6),rnd(-6,6),rnd(-6,6)]);t.s='fly'}else A.impact(q,3,'wood')}}
+function heard(text){TMN.heard=text.trim().replace(/[^\w '?]/g,'').toUpperCase().slice(0,34);TMN.dirty=true;if(!norm(text).length){TMN.heard='';reply('LOUDER');return}const u=understand(text);TMN.last=u?(u.k||u.s.ph[0]):null;
+if(!u){reply(['SAY IT AGAIN','WHAT','I DONT KNOW'][Math.random()*3|0]);return}if(u.k){TMN.show='';ask(u.k);return}
+let a;const s=u.s;do{a=s.an[Math.random()*s.an.length|0]}while(s.an.length>1&&a==s.la);s.la=a;if(a[0]=='{')a=liveAns(a.slice(1,-1));if(a=='YES'||a=='NO')a='#'+a;reply(a,s.act)}
+function reply(a,act){TMN.show='';TMN.yn=0;TMN.q='';TMN.lit='';TMN.a=a;TMN.wait=rnd(.7,1.5);TMN.dirty=true;TMN.act=act||''}
+// ---------- the microphone: opens only when you press the red button, and is turned into words on your own device ----------
+const MIC={st:'off',lv:0,pct:0,stream:null,w:null,ready:false,arm:true,
+async stream_(){if(!this.stream||!this.stream.active)this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});this.live(false)},
+live(on){this.stream&&this.stream.getAudioTracks().forEach(t=>t.enabled=on)},
+model(){if(this.ready)return Promise.resolve();if(this.lp)return this.lp;return this.lp=new Promise((ok,no)=>{const src=`import{pipeline}from'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';let T;onmessage=async e=>{try{if(e.data.load){const F={};T=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny.en',{dtype:'q8',device:'wasm',progress_callback:p=>{if(p.total){F[p.file]=[p.loaded,p.total];let a=0,b=0;for(const k in F){a+=F[k][0];b+=F[k][1]}postMessage({pct:Math.round(a/Math.max(b,4e7)*100)})}}});await T(new Float32Array(8000));postMessage({ready:1})}else{const r=await T(e.data.pcm,{max_new_tokens:24});postMessage({text:r.text,id:e.data.id})}}catch(x){postMessage({err:String(x&&x.message||x),id:e.data.id})}}`;
+try{this.w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})),{type:'module'})}catch(e){no(e);return}
+const bad=m=>{this.lp=null;this.w&&this.w.terminate();this.w=null;no(new Error(m))};this.w.onerror=e=>bad(e.message||'could not load');this.w.onmessage=e=>{const d=e.data;if(d.pct!=null){this.pct=Math.min(99,d.pct);TMN.dirty=true;this.ui&&this.ui()}else if(d.ready){this.ready=true;ok()}else if(d.err&&!this.ready)bad(d.err);else if(this.cb){const c=this.cb;this.cb=null;c(d)}};this.w.postMessage({load:1})})},
+words(pcm){return new Promise((ok,no)=>{const t=setTimeout(()=>{this.cb=null;no(new Error('slow'))},25000);this.cb=d=>{clearTimeout(t);d.err?no(new Error(d.err)):ok(d.text||'')};this.w.postMessage({pcm,id:1},[pcm.buffer])})},
+async setup(){this.st='load';TMN.dirty=true;try{A.init();await this.stream_();await this.model();this.st='off';TMN.dirty=true;try{localStorage.setItem('ghostvoice','1')}catch(e){}return true}catch(e){this.st='err';this.why=/denied|allowed|permission/i.test(e.name+e.message)?'ALLOW THE MIC':'NO SIGNAL';TMN.dirty=true;setTimeout(()=>{if(this.st=='err'){this.st='off';TMN.dirty=true}},4000);return false}},
+async press(){const p=M.pos(termM());A.clunk(p,.8);pulse(0,.7,70);pulse(1,.7,70);if(G.lsT>0||TMN.lock>0)return;if(this.st=='rec'){this.stop=true;return}if(this.st!='off'&&this.st!='err')return;if(TMN.wait>0||TMN.q)return;
+if(!this.ready||!this.stream||!this.stream.active){if(!await this.setup())return}
+TMN.show='';TMN.heard='';TMN.yn=0;this.st='rec';this.stop=false;TMN.dirty=true;this.live(true);A.click(p,1);
+try{const pcm=await this.record();this.live(false);this.st='think';TMN.dirty=true;A.click(p,.7);if(!pcm){this.st='off';reply('LOUDER');return}const t=await this.words(pcm);this.st='off';heard(t)}catch(e){this.live(false);this.st='off';reply('SAY IT AGAIN')}},
+// listens until you stop talking, six seconds at most
+async record(){const C=A.ctx,src=C.createMediaStreamSource(this.stream),an=C.createAnalyser();an.fftSize=1024;src.connect(an);const r=new MediaRecorder(this.stream),ch=[];r.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(q=>r.onstop=q);r.start();const b=new Float32Array(1024);let floor=.004,spoke=0,quiet=0;
+for(let i=0;i<120;i++){await new Promise(q=>setTimeout(q,50));an.getFloatTimeDomainData(b);let s=0;for(const v of b)s+=v*v;s=Math.sqrt(s/1024);this.lv=Math.min(1,s*9);TMN.dirty=true;if(i<5)floor=Math.max(floor,Math.min(s,.02));if(s>floor*2.2+.004){spoke++;quiet=0}else quiet++;if(spoke>3&&quiet>17||this.stop||!spoke&&i>79)break}
+r.stop();await done;src.disconnect();this.lv=0;if(spoke<3)return null;const a=await C.decodeAudioData(await new Blob(ch,{type:r.mimeType}).arrayBuffer());return this.to16(a)},
+async to16(a){const o=new OfflineAudioContext(1,Math.max(1600,Math.ceil(a.duration*16000)),16000),s=o.createBufferSource();s.buffer=a;s.connect(o.destination);s.start();const c=(await o.startRendering()).getChannelData(0).slice();let m=0;for(const v of c)m=Math.max(m,Math.abs(v));if(m>.001)for(let i=0;i<c.length;i++)c[i]*=.8/m;return c},
+// VR: push the red button with a finger, no grip needed
+step(){if(this.st=='rec'||this.st=='load'||this.st=='think')TMN.dirty=true;if(!G.xr||!DK.on||PL.on)return;const b=M.pt(termM(),TBTN);let d=9;for(const m of[G.L,G.R])d=Math.min(d,V.dist(M.pos(m),b),V.dist(M.pt(m,[0,0,-.08]),b));if(d<.05&&this.arm){this.arm=false;this.press()}else if(d>.10)this.arm=true}};
+const TBTN=[.15,.056,.112];
+function voiceUI(){const b=document.getElementById('mic');if(!b)return;const show=()=>{b.textContent=MIC.ready?'Voice is on':MIC.st=='load'?`Getting voice ready ${MIC.pct}%`:'Turn on voice'};MIC.ui=show;b.onclick=async()=>{if(MIC.ready)return;const p=MIC.setup();show();const ok=await p;show();if(!ok)b.textContent=MIC.why=='ALLOW THE MIC'?'Allow the microphone, then tap again':'Voice did not load. Tap to try again'}}
 // ---------- renderer ----------
 let vaPR,bPR,MD={},detT,shFB,shT,SHM=M.id(),vaQ,vaBM,vaPT,bPT,vaSC,bSC,bN,roomMesh=null,vaCN,nCN,shell;const PD=new Float32Array(720*8);
 const pan=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const t=gl.createTexture();return{c,x:c.getContext('2d'),t,up(){gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}}};
@@ -1103,7 +1263,8 @@ function boxButton(){pulse(0,.5,50);if(B.s=='held'||B.s=='heldfull'){throwBox(G.
 let ses=null,ref=null,baseLayer=null,lastPl='',plT=0,hist=[],btn={};const RIG={x:0,z:0,y:0};
 const rigM=()=>M.qt(Q.axis([0,1,0],RIG.y),[RIG.x,0,RIG.z]);
 const roomReset=ev=>{lastPl='';const X=ev&&ev.transform&&M.inv(ev.transform.matrix);if(X&&G.mr){for(const O of[DK,CU,PH])if(O.on)O.m=M.mul(X,O.m);for(const t of TOOL.L)if(t.s=='placed'){t.m=M.mul(X,t.m);t.p=M.pos(t.m)}return}if(G.mr){DK.on=PH.on=CU.on=false;TOOL.L.forEach(t=>{if(t.s=='placed')t.s='wall'})}};
-async function enterXR(house){A.init();A.ctx.resume();const s=await navigator.xr.requestSession(house?'immersive-vr':'immersive-ar',house?{requiredFeatures:['local-floor']}:{requiredFeatures:['local-floor'],optionalFeatures:['plane-detection','mesh-detection','anchors','unbounded']});ses=s;G.xr=true;G.mr=!house;document.body.classList.add('xr');await gl.makeXRCompatible();baseLayer=new XRWebGLLayer(s,gl,{antialias:true,alpha:true,framebufferScaleFactor:1});try{baseLayer.fixedFoveation=.6}catch(e){}s.updateRenderState({baseLayer,depthNear:.06,depthFar:40});ref=await s.requestReferenceSpace('local-floor');
+async function enterXR(house){A.init();A.ctx.resume();try{if(!MIC.ready&&MIC.st=='off'&&localStorage.getItem('ghostvoice'))MIC.setup()}catch(e){}
+const s=await navigator.xr.requestSession(house?'immersive-vr':'immersive-ar',house?{requiredFeatures:['local-floor']}:{requiredFeatures:['local-floor'],optionalFeatures:['plane-detection','mesh-detection','anchors','unbounded']});ses=s;G.xr=true;G.mr=!house;document.body.classList.add('xr');await gl.makeXRCompatible();baseLayer=new XRWebGLLayer(s,gl,{antialias:true,alpha:true,framebufferScaleFactor:1});try{baseLayer.fixedFoveation=.6}catch(e){}s.updateRenderState({baseLayer,depthNear:.06,depthFar:40});ref=await s.requestReferenceSpace('local-floor');
 // real rooms: tracking in unbounded space lets you walk the whole house without the headset's boundary cutting in
 refU=null;if(!house)try{refU=await s.requestReferenceSpace('unbounded');refF=ref}catch(e){refU=null}
 ref.addEventListener&&ref.addEventListener('reset',roomReset);
@@ -1148,7 +1309,7 @@ function loop(t){if(G.xr)return;requestAnimationFrame(loop);if(window.__hold)ret
 function flatFrame(dt){G.pdt=dt;const r=Math.min(devicePixelRatio||1,1.6),w=innerWidth*r|0,h=innerHeight*r|0;if(canvas.width!=w||canvas.height!=h){canvas.width=w;canvas.height=h}flatPose(dt);if(F.play)tick(dt);else{G.t+=dt;F.yaw=.25*Math.sin(G.t*.25);G.T=G.L;GUN.s='hand';stepGun(dt);stepTorch(dt);stepBox(dt)}render([{proj:M.persp(h>w?1.35:1.12,w/h,.04,30),m:G.head,vp:[0,0,w,h]}],null);const e=document.getElementById('msg');e.style.opacity=G.msgT>0&&G.msg?1:0}
 function domMenu(){const e=document.getElementById('menu');const tb=document.createElement('div');tb.className='tabs';tb.append(...PG.map((p,i)=>{const b=document.createElement('button');b.textContent=p[0];b.setAttribute('aria-pressed',i==MENU.pg);b.onclick=()=>{MENU.pg=i;domMenu()};return b}));e.replaceChildren(tb,...ITEMS().map(a=>{const b=document.createElement('button');b.textContent=a[0];b.onclick=()=>{a[1]();if(MENU.pg!=0||/Spawn|hunt|angry|steal|trap/.test(a[0]))toggleMenu();else domMenu()};return b}))}
 function useDn(v){if(TOOL.cur<0)G.las=!!v;else G.las=false;TOOL.use=!!v&&TOOL.cur>=0}
-function inputs(){document.getElementById('ctl').innerHTML=`<p><b>The job.</b> Wait by the phone and answer it. He starts out invisible: find him with the tools, hold him with the beam, drag him over the open trap, then take the trap to the vault.</p><p><b>Quest 3.</b> First set up: point at the desk or the vault, hold the side trigger and drag it. It snaps to walls, the stick turns it or moves it closer. Press A to start and the lights go out. After that: Squeeze and hold a side trigger to hold something. Let go and it drops. Your hand has to be within 15 cm of it. Tools hang on the gear wall: let go near your chest to keep up to two on you. The torch is on your left shoulder, the trap on your left hip and the gun hangs by your right hip. Let go of the gun over your right shoulder to put it on your back. Right trigger fires, left trigger uses what you are holding. Pull the gun back like a fishing rod to reel him in. A opens the menu, X is the torch. In the test house the left stick walks and the right stick turns.</p><p><b>Phone.</b> Drag left to walk, right to look. Box picks up whatever you are looking at, opens doors and works the vault. Tool swaps between the torch and your chest. Gun moves the gun.</p><p><b>Computer.</b> WASD, mouse to look and fire, F use, E pick up, trap, door and vault, 1 and 2 chest, 3 torch, Q swap, G drop, X drop gun, Z stow gun, T torch, M menu.</p>`;addEventListener('wheel',e=>{if(F.play&&document.pointerLockElement==canvas)cycTool(e.deltaY>0?1:-1)},{passive:true});const $=i=>document.getElementById(i);addEventListener('keydown',e=>{F.key[e.code]=true;if(e.repeat||!F.play)return;if(e.code=='KeyM'||e.code=='Escape'&&MENU.on){if(document.pointerLockElement)document.exitPointerLock();toggleMenu()}if(e.code=='KeyE'){context()||boxButton()}if(e.code=='KeyQ')cycTool(1);if(e.code=='KeyX')setGun(GUN.s=='dangle'?'hand':'dangle');if(e.code=='KeyZ')setGun(GUN.s=='back'?'hand':'back');if(e.code=='KeyG')dropTool(V.add(V.mul(headF(),1.6),[0,.7,0]));if(e.code=='Digit1'||e.code=='Digit2'){const t=slotTool(e.code=='Digit1'?0:1);t?takeTool(t):TOOL.cur>=0&&selTool(-1)}if(e.code=='Digit3')selTool(-1);if(e.code=='Backquote')selTool(-1);if(e.code=='KeyF')useDn(1);if(e.code=='KeyT')G.torchOff=!G.torchOff;});addEventListener('keyup',e=>{F.key[e.code]=false;if(e.code=='KeyF')useDn(0)});addEventListener('blur',()=>{F.key={};G.trig=G.las=false});
+function inputs(){document.getElementById('ctl').innerHTML=`<p><b>The job.</b> Wait by the phone and answer it. He starts out invisible: find him with the tools, hold him with the beam, drag him over the open trap, then take the trap to the vault.</p><p><b>Quest 3.</b> First set up: point at the desk or the vault, hold the side trigger and drag it. It snaps to walls, the stick turns it or moves it closer. Press A to start and the lights go out. After that: Squeeze and hold a side trigger to hold something. Let go and it drops. Your hand has to be within 15 cm of it. Tools hang on the gear wall: let go near your chest to keep up to two on you. The torch is on your left shoulder, the trap on your left hip and the gun hangs by your right hip. Let go of the gun over your right shoulder to put it on your back. Right trigger fires, left trigger uses what you are holding. Pull the gun back like a fishing rod to reel him in. A opens the menu, X is the torch. To talk to him, press Turn on voice on this page first, then push the red button on the text reader and speak. In the test house the left stick walks and the right stick turns.</p><p><b>Phone.</b> Drag left to walk, right to look. Box picks up whatever you are looking at, opens doors, works the vault and presses the red button on the text reader. Tool swaps between the torch and your chest. Gun moves the gun.</p><p><b>Computer.</b> WASD, mouse to look and fire, F use, E pick up, trap, door and vault, 1 and 2 chest, 3 torch, Q swap, G drop, X drop gun, Z stow gun, T torch, M menu.</p>`;addEventListener('wheel',e=>{if(F.play&&document.pointerLockElement==canvas)cycTool(e.deltaY>0?1:-1)},{passive:true});const $=i=>document.getElementById(i);addEventListener('keydown',e=>{F.key[e.code]=true;if(e.repeat||!F.play)return;if(e.code=='KeyM'||e.code=='Escape'&&MENU.on){if(document.pointerLockElement)document.exitPointerLock();toggleMenu()}if(e.code=='KeyE'){context()||boxButton()}if(e.code=='KeyQ')cycTool(1);if(e.code=='KeyX')setGun(GUN.s=='dangle'?'hand':'dangle');if(e.code=='KeyZ')setGun(GUN.s=='back'?'hand':'back');if(e.code=='KeyG')dropTool(V.add(V.mul(headF(),1.6),[0,.7,0]));if(e.code=='Digit1'||e.code=='Digit2'){const t=slotTool(e.code=='Digit1'?0:1);t?takeTool(t):TOOL.cur>=0&&selTool(-1)}if(e.code=='Digit3')selTool(-1);if(e.code=='Backquote')selTool(-1);if(e.code=='KeyF')useDn(1);if(e.code=='KeyT')G.torchOff=!G.torchOff;});addEventListener('keyup',e=>{F.key[e.code]=false;if(e.code=='KeyF')useDn(0)});addEventListener('blur',()=>{F.key={};G.trig=G.las=false});
 const turn=(dx,dy,k)=>{F.yaw-=dx*k;F.pit=clamp(F.pit-dy*k,-1.35,1.3);F.sw[0]=clamp(F.sw[0]+dx*k*.16,-.1,.1);F.sw[1]=clamp(F.sw[1]+dy*k*.1,-.06,.06)};
 addEventListener('mousemove',e=>{if(document.pointerLockElement==canvas)turn(e.movementX,e.movementY,.0023)});canvas.addEventListener('mousedown',e=>{if(!F.play||matchMedia('(pointer:coarse)').matches)return;if(document.pointerLockElement!=canvas){canvas.requestPointerLock?.();return}if(e.button==0)G.trig=true;if(e.button==2)useDn(1)});addEventListener('mouseup',e=>{if(e.button==0)G.trig=false;if(e.button==2)useDn(0)});canvas.addEventListener('contextmenu',e=>e.preventDefault());
 const T={};canvas.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches)T[t.identifier]={x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,mv:t.clientX<innerWidth*.42&&t.clientY>innerHeight*.35}},{passive:false});canvas.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){const q=T[t.identifier];if(!q)continue;if(q.mv){F.vx=clamp((t.clientX-q.sx)/55,-1,1);F.vz=clamp((t.clientY-q.sy)/55,-1,1)}else turn(t.clientX-q.x,t.clientY-q.y,.006);q.x=t.clientX;q.y=t.clientY}},{passive:false});const end=e=>{for(const t of e.changedTouches){if(T[t.identifier]?.mv)F.vx=F.vz=0;delete T[t.identifier]}};canvas.addEventListener('touchend',end);canvas.addEventListener('touchcancel',end);
@@ -1156,6 +1317,9 @@ const T={};canvas.addEventListener('touchstart',e=>{e.preventDefault();for(const
 const hold=(id,on,off)=>{const b=$(id);let lx,ly;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);lx=e.clientX;ly=e.clientY;on()});b.addEventListener('pointermove',e=>{if(lx===undefined)return;turn(e.clientX-lx,e.clientY-ly,.006);lx=e.clientX;ly=e.clientY});for(const k of['pointerup','pointercancel'])b.addEventListener(k,()=>{lx=undefined;off()})};hold('bF',()=>G.trig=true,()=>G.trig=false);hold('bL',()=>useDn(1),()=>useDn(0));$('bB').onclick=()=>context()||boxButton();$('bT').onclick=()=>cycTool(1);$('bG').onclick=()=>setGun({hand:'dangle',dangle:'back',back:'hand'}[GUN.s]);$('bM').onclick=toggleMenu;
 $('flat').onclick=()=>{A.init();A.ctx.resume();$('start').hidden=true;$('hud').hidden=false;F.play=true;F.yaw=-1.2;F.x=1.0;F.z=1.5;TOOL.cur=-1;GUN.s='hand';gameBegin();0};
 for(const[id,h]of[['vr',false],['vh',true]])$(id).onclick=async()=>{try{$('start').hidden=true;F.play=true;await enterXR(h)}catch(e){G.xr=G.mr=false;F.play=false;flatRoom();$('start').hidden=false;$('err').textContent='Could not start mixed reality: '+e.message}}}
-(async()=>{const err=document.getElementById('err');try{initGL();flatRoom();inputs();requestAnimationFrame(loop);let ok=false,okv=false;try{okv=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}document.getElementById('vr').hidden=!ok;document.getElementById('vh').hidden=!okv;document.getElementById('noxr').hidden=ok||okv}catch(e){err.textContent=e.message;console.error(e)}})();
-window.__G={rayTri,slotM,levP,cuP,VT,gap,Q,tl,flatPose,canSee,aimGhost,boxButton,toggleMenu,domMenu,G,GH,B,SC,F,A,M,V,tick,flatFrame,spawn,go,scores,MENU,PG,P,TOOL,TMN,PH,ST,DK,PR,selTool,useTool,dropTool,setGun,GUN,CU,BB,AN,FT,vaultPress,glimpse,strike,rp,boxMat,inView,grabBox,throwBox,poseGhost,ask,answer,context,cycTool,walkable,roomOf,doorPush,ASK,PL,GAME,TRAITS,REC,VOX,RP,startHunt,gameBegin,phase,noteFound,evidence,takeTool,wallM,slotTool,reachL,headP,paper,replaying};
+(async()=>{const err=document.getElementById('err');try{initGL();flatRoom();inputs();voiceUI();requestAnimationFrame(loop);let ok=false,okv=false;try{okv=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}document.getElementById('vr').hidden=!ok;document.getElementById('vh').hidden=!okv;document.getElementById('noxr').hidden=ok||okv}catch(e){err.textContent=e.message;console.error(e)}})();
+window.__G={rayTri,slotM,levP,cuP,VT,gap,Q,tl,flatPose,canSee,aimGhost,boxButton,toggleMenu,domMenu,G,GH,B,SC,F,A,M,V,tick,flatFrame,spawn,go,scores,MENU,PG,P,TOOL,TMN,PH,ST,DK,PR,selTool,useTool,dropTool,setGun,GUN,CU,BB,AN,FT,vaultPress,glimpse,strike,rp,boxMat,inView,grabBox,throwBox,poseGhost,ask,answer,context,cycTool,walkable,roomOf,doorPush,ASK,PL,MIC,SAYS,LEX,understand,heard,termM,TBTN,liveAns,GAME,TRAITS,REC,VOX,RP,startHunt,gameBegin,phase,noteFound,evidence,takeTool,wallM,slotTool,reachL,headP,paper,replaying};
+
+// opening the page with #voicetest checks that the speech reader loads and understands a recording
+if(location.hash=='#voicetest')(async()=>{const o=document.getElementById('err');try{o.textContent='voice test: loading';A.init();const t0=performance.now();MIC.ui=()=>o.textContent='voice test: '+MIC.pct+'%';await MIC.model();const t1=performance.now(),b=await(await fetch('https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/jfk.wav')).arrayBuffer(),x=await MIC.words(await MIC.to16(await A.ctx.decodeAudioData(b)));o.textContent=`voice test: heard "${x.trim()}" | load ${((t1-t0)/1e3).toFixed(1)}s, read ${((performance.now()-t1)/1e3).toFixed(1)}s`}catch(e){o.textContent='voice test failed: '+e.message}})();
 </script></body></html>
