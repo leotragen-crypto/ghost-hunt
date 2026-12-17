@@ -163,14 +163,22 @@ float al_=1.-smoothstep(.04,.96,uDis);o=vec4(tone(c+em)*al_,al_);
 o=vec4(tone(c+em),1.);
 #endif
 }`;
-const FS_ROOM=`#version 300 es
-precision highp float;in vec3 vP,vN;out vec4 o;${LIGHT}
-uniform float uShell;uniform mat4 uCa,uCb;bool cut(mat4 m,vec3 h){vec3 q=(m*vec4(vP,1.)).xyz;return abs(q.x)<h.x&&q.y>.03&&q.y<h.y&&abs(q.z)<h.z;}uniform vec4 uR0,uR1;
-// where the scan has no surface (doors, windows, gaps) work out where the wall, floor or ceiling should be, so the light still falls there
-vec3 guess(vec3 p){vec3 d=normalize(p-uCam),i=1./(d+vec3(1e-5));vec3 a=(uR0.xyz-uCam)*i,b=(uR1.xyz-uCam)*i,m=max(a,b);bool ins=all(greaterThan(uCam,uR0.xyz))&&all(lessThan(uCam,uR1.xyz));float y=m.y>0.?m.y:9.,t=ins?min(min(m.x,m.z),y):min(y,3.2);return uCam+d*clamp(t,.3,7.);}
-void main(){if(uShell<.5&&(cut(uCa,vec3(.78,2.15,.36))||cut(uCb,vec3(.56,1.9,.30))))discard;vec3 q=uShell>.5?guess(vP):vP;vec3 N=dot(vN,vN)>1e-6?normalize(vN):vec3(0.,1.,0.);if(dot(N,uCam-q)<0.)N=-N;vec3 L=normalize(uTorP.xyz-q);float nl=uShell>.5?.93:mix(.86,1.,abs(dot(N,L)));float sh=uShell>.5?1.:shad(q,N);
-float l=torch(q,0.)*nl*sh*1.9+.42*nearK(q);float sd=distance(segp(q),q);float g=uBmA.w*pow(max(0.,1.-sd/1.6),2.);l+=g*.8;
-float pd=distance(uPt.xyz,q);vec3 pc=uPtC*uPt.w*.3/(.2+pd*pd);l+=dot(pc,vec3(.3));float wd=distance(uWin.xyz,q);float wl=uWin.w*.5/(.8+.1*wd*wd);l+=wl+uFla*.75;vec3 c=uFla*vec3(.05,.07,.12)+uvl(q)*.8+vec3(.25,.35,.7)*wl*.35+PUR*g*1.05+pc*.35+lasers(q,0.)*sh;c=clamp(c,vec3(0.),vec3(1.));l=clamp(l,0.,1.);l=l*l*(3.-2.*l)*.4+l*.6;o=vec4(c,max(uDark*(1.-l),max(c.r,max(c.g,c.b))*.35));}`;
+// the dark over the real room is one smooth layer across the whole view. It never draws the scan, so no scan shapes can show in it
+const VS_SKY=`#version 300 es
+precision highp float;uniform vec4 uPj;uniform mat4 uCm;out vec3 vD;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vD=mat3(uCm)*vec3((p+uPj.zw)/uPj.xy,-1.);gl_Position=vec4(p,.9999,1.);}`;
+const FS_SKY=`#version 300 es
+precision highp float;in vec3 vD;out vec4 o;${LIGHT}
+uniform vec4 uR0,uR1,uN0,uN1,uN2,uN3;
+// soft glow towards whatever is within arm's reach, sixteen directions blended together
+float nv(int i){i=(i+16)%16;return i<4?uN0[i]:i<8?uN1[i-4]:i<12?uN2[i-8]:uN3[i-12];}
+float reachGlow(vec3 d){float a=atan(d.x,d.z)/6.2831853*16.+16.,f=fract(a);int i=int(floor(a));float u=f*f*(3.-2.*f),e=asin(clamp(d.y,-1.,1.));return mix(nv(i),nv(i+1),u)*smoothstep(.35,-.12,e)*smoothstep(-1.35,-.75,e);}
+vec3 guess(vec3 d){vec3 i=1./(d+vec3(lessThan(abs(d),vec3(1e-4)))*2e-4);vec3 a=(uR0.xyz-uCam)*i,b=(uR1.xyz-uCam)*i,m=max(a,b);bool ins=all(greaterThan(uCam,uR0.xyz))&&all(lessThan(uCam,uR1.xyz));float y=m.y>0.?m.y:9.,t=ins?min(min(m.x,m.z),y):min(y,3.2);return uCam+d*clamp(t,.3,7.);}
+void main(){vec3 q=guess(normalize(vD));vec3 N=normalize(uCam-q+vec3(1e-5));float nl=.93,sh=shad(q,N);
+float l=torch(q,0.)*nl*sh*1.9+max(.42*nearK(q),.32*reachGlow(normalize(vD)));float sd=distance(segp(q),q);float g=uBmA.w*pow(max(0.,1.-sd/1.6),2.);l+=g*.8;
+float pd=distance(uPt.xyz,q);vec3 pc=uPtC*uPt.w*.3/(.2+pd*pd);l+=dot(pc,vec3(.3));float wd=distance(uWin.xyz,q);float wl=uWin.w*.5/(.8+.1*wd*wd);l+=wl+uFla*.75;vec3 c=uFla*vec3(.05,.07,.12)+uvl(q)*.8+vec3(.25,.35,.7)*wl*.35+PUR*g*1.05+pc*.35+lasers(q,0.)*sh;c=clamp(c,vec3(0.),vec3(1.));l=clamp(l,0.,1.);if(!(l>=0.))l=0.;if(!(c.r+c.g+c.b>=0.))c=vec3(0.);l=l*l*(3.-2.*l)*.4+l*.6;o=vec4(c,max(uDark*(1.-l),max(c.r,max(c.g,c.b))*.35));}`;
+// the scan itself only hides things that are behind your furniture. It stays clear of your hands and the van gear
+const FS_HIDE=`#version 300 es
+precision highp float;in vec3 vP;out vec4 o;uniform vec3 uCam;uniform mat4 uCa,uCb;bool cut(mat4 m,vec3 h){vec3 q=(m*vec4(vP,1.)).xyz;return abs(q.x)<h.x&&q.y>-.2&&q.y<h.y&&abs(q.z)<h.z;}void main(){if(distance(vP,uCam)<1.1||cut(uCa,vec3(1.,2.3,.6))||cut(uCb,vec3(.75,2.1,.55)))discard;o=vec4(0.);}`;
 const VS_D=VS.replace('vP=w.xyz;vN=n;vC=aC;vM=aM;vO=aP;vON=aN;','vP=vN=vC=vO=vON=vec3(0);vM=vec4(0);');
 const FS_D=`#version 300 es
 precision mediump float;void main(){}`;
@@ -1069,7 +1077,7 @@ can you knock|knock for me|knock on the wall|knock three times=LISTEN!knock
 can you walk|walk for me|let me hear your footsteps=LISTEN!steps
 can you open the door|open the door=AFTER YOU/FINE!door
 close the door|shut the door=NO WAY OUT/DONE!shut
-turn off the lights|turn off my torch|lights out=GOOD IDEA/DARKER!dark
+turn off the lights|turn off the light|turn off my torch|lights out=GOOD IDEA/DARKER!dark
 make a noise|make a sound|do something=LIKE THIS/OKAY!any
 show yourself|come out|let me see you|where are you hiding=LOOK HARDER/NO/SOON
 give me a sign|show me a sign|prove it=THERE/LISTEN!any
@@ -1153,13 +1161,459 @@ can i go to sleep|can i go to bed|good night=LEAVE THE DOOR OPEN/SLEEP WELL/ILL 
 are you lying|do you lie|tell me the truth=NEVER/SOMETIMES/YES
 help me|can you help me|i need help=NO/WHICH WAY/LOOK LEFT
 stop it|stop that|stop doing that=MAKE ME/NO!knock`.split('\n').map((l,id)=>{let act='';const q=l.lastIndexOf('!');if(q>0){act=l.slice(q+1);l=l.slice(0,q)}const i=l.indexOf('=');return{id,ph:l.slice(0,i).split('|'),an:l.slice(i+1).split('/'),act}});
+// ---------- 600 more. A line with @ is a question with a blank: each item fills the blank and has its own answer ----------
+const SAYS2=`@do you like #|do you enjoy #
+pizza=COLD PIZZA;ice cream=TOO WARM;chocolate=LEAVE IT OUT;burgers=RAW;chips=CRUNCHY;vegemite=EVEN I SAY NO;fish=WITH THE EYES;bread=MOULDY;cake=SAVE ME A SLICE;coffee=I DONT SLEEP;tea=LET IT GO COLD;spiders=THEY LIKE ME;snakes=TOO NOISY;rats=GOOD COMPANY;birds=THEY FLY AWAY;horses=THEY RUN FROM ME;bugs=IN THE WALLS;clowns=NO EVEN ME;dolls=THEY BLINK;kids=THEY SEE ME FIRST;people=ONE AT A TIME;visitors=THEY LEAVE;rain=IT HIDES MY STEPS;thunder=LOUDER;the sun=NO;the moon=YES;winter=YES;summer=TOO BRIGHT;halloween=EVERY NIGHT;christmas=I COUNT THE LIGHTS;birthdays=BLOW THEM OUT;parties=I WASNT ASKED;school=EMPTY ONES;hospitals=LONG HALLWAYS;football=I HIDE THE BALL;games=I CHEAT;video games=I UNPLUG THEM;movies=I STAND BEHIND YOU;scary movies=THEY GET IT WRONG;books=I TURN THE PAGES;this house=ITS MINE;my house=I LIVE HERE TOO;my room=I KNOW IT WELL;my bed=ROOM UNDER IT;my voice=KEEP TALKING;my shoes=I MOVED ONE;my hair=I TOUCHED IT;silence=SHH;the cold=I BRING IT;candles=BLOW IT OUT;mirrors=DONT LOOK;the ocean=DEEP AND DARK
+@do you have #|have you got #
+hands=COLD ONES;teeth=COUNT THEM;feet=LISTEN;hair=SOME;ears=I HEAR IT ALL;a nose=I CAN SMELL YOU;a face=MOST OF IT;a tongue=LONG;skin=THIN;bones=THEY CRACK;blood=NOT MINE;a brain=SMARTER THAN YOU;a heart=IT STOPPED;a heartbeat=LISTEN TO YOURS;a shadow=ITS BEHIND YOU;a mum=NO;a dad=NO;a brother=NO;a sister=NO;a family=JUST YOU;a wife=NO;a girlfriend=NO;a pet=YOUR DOG KNOWS ME;a dog=HE WONT COME IN;a job=WATCHING;a car=I RIDE WITH YOU;a phone=I USE YOURS;money=NO POCKETS;a key=I DONT NEED ONE;a bed=YOURS;a home=YOURS;a favourite room=THE DARK ONE;clothes=JUST THIS;shoes=BARE FEET;friends=IN THE WALLS;a weapon=YOUR FEAR;a plan=YES;a soul=I LOST IT;feelings=ONE;rules=DONT TURN AROUND;time=ALL NIGHT
+@can you #|are you able to #
+fly=ON THE CEILING;swim=I SINK;run=FASTER;jump=ON YOU;dance=TURN THE LIGHT OFF;count=ONE TWO BEHIND YOU;read=OVER YOUR SHOULDER;write=ON YOUR WALLS;cook=NO;drive=NO;climb=YES;crawl=YES;float=A LITTLE;smell me=YES;hear my heart=ITS FAST;hear me breathing=YOURE TOO LOUD;walk through walls=SOME;go through doors=I OPEN THEM;turn invisible=I AM NOW;teleport=BLINK;reach the ceiling=YES;break a window=IF YOU LIKE;lock the door=ALREADY DID;use a phone=ANSWER IT;call me=PICK UP!ring;ring the phone=ANSWER IT!ring;spell=S O O N;do maths=ONE PLUS ONE IS US;feel pain=THE BEAM STINGS;feel the beam=IT BURNS;die again=NO;leave the house=WHY WOULD I;follow me home=WE ARE HOME;come closer=LOOK DOWN;go away from me=NO;wait=I CAN WAIT;stand still=I AM;stop following me=NO;breathe=LISTEN!breath;cry=NO!moan;growl=YES!growl;clap=LISTEN!knock;stomp=LISTEN!steps;slam a door=YES!slam;whistle=NOT WITH THIS MOUTH;play music=LISTEN!hum;keep a secret=YES;read my mind=YOU WANT TO RUN;see in the dark=ONLY IN THE DARK;see the future=YOU TURN AROUND;change shape=SOMETIMES;hold my hand=ITS COLD;help me find you=WARMER;beat me=YES
+@are you #
+fast=FASTER THAN YOU;strong=TRY ME;tall=I BEND DOWN;short=NO;big=LOOK UP;small=I FIT ANYWHERE;young=NO;a boy=NOT ANYMORE;a girl=NO;a man=NOT QUITE;a woman=NO;a monster=ASK YOURSELF;a demon=WORSE;a vampire=NO;a zombie=IM NOT SLOW;a robot=NO;an alien=NO;a person=NOT NOW;an animal=SOMETIMES;smart=YES;clever=WATCH;crazy=A LITTLE;ready=ALWAYS;busy=WITH YOU;invisible=FOR NOW;wet=NO;dirty=LOOK AT MY FEET;sick=A LONG TIME;hurt=YOU DID THAT;trapped=NOT YET;lost=YOU ARE;free=YES;famous=ASK AROUND;hiding=YES;hiding from me=WAITING FOR YOU;sitting down=STANDING;standing up=BEHIND THE DOOR;on the floor=WATCH YOUR STEP;touching me=WAS THAT YOU;breathing=LISTEN!breath;laughing at me=YES;joking=I DONT JOKE;serious=VERY;sure=YES;confused=NO;shy=A LITTLE;jealous=OF YOUR SKIN;proud=YES;patient=VERY;awake=ALWAYS;listening to me=EVERY WORD;waiting for me=ALL DAY;getting closer=YES;getting angry=KEEP ASKING!growl;going to attack=NOT TELLING;done=NEVER;my friend=CLOSER THAN THAT;my enemy=YES;the boss=HERE I AM;a good ghost=NO;a bad ghost=YES;a liar=NEVER
+@where is my #|have you seen my #|did you take my #
+phone=ITS RINGING;keys=I LIKE KEYS;remote=DOWN THE SIDE;shoe=I MOVED IT;sock=I KEEP ONE;dog=HIDING FROM ME;cat=WATCHING ME;mum=ASLEEP;dad=ASLEEP;brother=I CHECKED ON HIM;sister=ASLEEP;torch=GETTING WEAK;gun=I DONT TOUCH IT;camera=IT SAW ME;headset=ON YOUR HEAD;bed=IM UNDER IT;jacket=ON THE DOOR;bag=IN THE HALL;wallet=NOT INTERESTED;homework=I ATE IT;lunch=GONE;controller=IN YOUR HAND;pillow=WARM;blanket=IM IN IT;friend=RUNNING
+@what is your favourite #|what is your favorite #
+colour=BLACK;color=BLACK;food=LEFTOVERS;room=YOURS;song=THE ONE I HUM!hum;number=THIRTEEN;animal=MOTHS;game=HIDE AND SEEK;movie=THIS ONE;day=TONIGHT;month=THE COLD ONE;season=WINTER;sound=YOUR BREATHING;smell=DUST;word=BOO;time=THREE AM;tool=THE BROKEN ONE;hiding spot=NICE TRY;person=YOU FOR NOW;place=RIGHT HERE;thing about me=YOU CAME IN;weather=STORMS;holiday=HALLOWEEN;drink=COLD TEA;joke=YOUR AIM
+@are you scared of #|are you afraid of #|do you fear #
+the dark=I AM THE DARK;the light=IT HURTS;the beam=A LITTLE;the laser=IT TICKLES;dogs=THEY BARK;cats=THEY STARE;spiders=NO;heights=NO;water=NO;fire=YES;people=LOUD ONES;clowns=YES;being alone=NOT NOW;thunder=NO;the vault=YES;being trapped=YES;anything=THE BOX;nothing=ALMOST;children=THEY POINT AT ME;mirrors=I DONT LOOK;salt=NO;chalk=DONT DRAW IT;the camera=DONT;loud noises=I MAKE THEM;other ghosts=THEY FEAR ME
+@are you in the #|is he in the #
+kitchen=CHECK THE SINK;bathroom=BEHIND THE CURTAIN;bedroom=MAYBE;lounge=ON THE COUCH;living room=ON THE COUCH;hallway=AT THE END OF IT;garage=NO;laundry=IN THE BASKET;shower=DONT PULL IT;fridge=ITS COLD ENOUGH;oven=NO;attic=DO YOU HAVE ONE;basement=DOWN;garden=LOOKING IN;shed=NO;van=IS IT LOCKED;stairs=HALFWAY UP;office=IN YOUR CHAIR;dining room=HEAD OF THE TABLE;toilet=RUDE;corner=WHICH ONE;mirror=BEHIND YOU IN IT;drawer=PART OF ME;box=NEVER;tv=TURN IT ON;curtains=THEY MOVED;bath=ITS FULL;vents=LISTEN;floor=UNDER IT;doorway=YES
+@did you #
+open the door=YES;close the door=YES;turn off the light=YOURE WELCOME;move that=YES;touch me=YES;scratch the wall=I WAS BORED;make that noise=WHICH ONE;knock=YES;follow me=YES;watch me sleep=EVERY NIGHT;eat my food=SOME OF IT;break that=IT BROKE;ring the phone=YES;whisper=LISTEN AGAIN;call my name=NOT ME;steal something=CHECK YOUR BELT;go outside=NO;come from the hospital=NO;miss me=YES;sleep well=I DONT;see that=IT WAS ME;laugh=HA HA;scream=NOT YET;move the chair=IT WAS IN MY WAY;leave=NO;come back=I NEVER LEFT;win=NOT YET;hurt someone=NO;hide the trap=LOOK AGAIN
+@will you #
+come closer=STAND STILL;stay away=NO;stop=NO;help me=NO;follow me=YES;talk to me=WE ARE TALKING;answer me=I DID;fight me=PUT DOWN THE GUN;be my friend=STAY FOREVER;be quiet=SHH;come out=SOON;show me your face=DONT SCREAM;get in the box=NO!growl;give up=NO;let me go=DOORS OPEN;let me win=NO;come back=ALWAYS;play with me=YOU HIDE;wait for me=YES;tell me the truth=NO;chase me=RUN!steps;hide=I AM;sing=LISTEN!hum;knock once=HERE!knock;turn around=YOU FIRST;go to sleep=YOU FIRST;miss me=NO;eat me=TOO LOUD;scare me=YES;promise=NO
+@why do you #|why did you #
+hide=ITS FUN;follow me=YOURE WARM;hate the light=IT HURTS;steal things=THEY SHINE;scream=TO SEE YOU JUMP;whisper=COME CLOSER;hum=I FORGET THE WORDS;stare=YOU DONT BLINK;like the dark=ITS QUIET;knock=TO BE POLITE;come here=YOU LEFT IT OPEN;run away=TO MAKE YOU FOLLOW;touch me=YOU STOOD STILL;smell=RUDE;lie=DO I;haunt this house=ITS WARM;haunt people=SOMETHING TO DO;walk around=COUNTING ROOMS;wear a gown=IT FITS;look like that=LOOK LIKE WHAT;open doors=THEY WERE SHUT;scare people=THEY COME TO ME;talk in capitals=ITS THE MACHINE;break things=THEY WERE LOUD;want my torch=SO YOU CANT SEE
+@say #
+boo=BOO;my name=YOURS IS LOUD;hello=HELLO;goodbye=NOT YET;please=NO;sorry=NEVER;yes=YES;no=NO;something scary=LOOK BEHIND YOU;something nice=NICE SHOES;cheese=SMILE;your name=NO;the alphabet=ITS RIGHT THERE;a number=SEVEN;a word=SOON;it again=AGAIN;nothing=...;that to my face=TURN AROUND;it louder=LOUDER;happy birthday=MAKE A WISH
+@what is #
+two plus two=FOUR OF US;one plus one=US;behind me=DONT LOOK;under the bed=DUST AND ME;in the box=ROOM FOR ONE;in the wall=WIRES AND FINGERS;on the ceiling=ASK AGAIN SLOWLY;outside=NOTHING;your problem=YOU;your plan=WAIT;your weakness=NICE TRY;your secret=SHH;your age=OLD;your job=WATCHING;that smell=ME;that light=YOURS FOR NOW;it like being dead=QUIET;it like being a ghost=COLD;the meaning of life=ASK SOMEONE ALIVE;the password=SWORDFISH;the weather=DARK;wrong with you=LOTS;your number=ILL CALL YOU;up=ME IF YOU LOOK;going on=YOULL SEE
+open your mouth|show me your teeth=WIDER THAN THAT
+look at me|look over here=I AM
+look behind you=NICE TRY
+turn around=YOU TURN AROUND
+come here|come to me|get over here=ON MY WAY!steps
+go to the other room|get out of this room=YOU GO!steps
+go upstairs=I LIKE IT UP THERE!steps
+go downstairs=COME WITH ME!steps
+go outside=YOU FIRST
+stay there|dont move|freeze=I DONT TAKE ORDERS
+stay away from me|keep away=THEN STOP TALKING
+stay away from my family=THEYRE ASLEEP
+run|run away=NOT FROM YOU
+jump=BOO!knock
+count to ten|count to three=ONE!knock
+knock twice|knock two times=LISTEN!knock
+knock once for yes|knock for yes=LISTEN!knock
+break something|smash something=STAND BACK!throw
+throw that at me|throw it=CATCH!throw
+move the chair|push the chair=DID YOU SEE IT!throw
+turn on the lights|turn the lights on=NO
+flicker the lights|flash the lights|flicker my torch=LIKE THIS!dark
+turn off the tv=YOU DO IT
+ring the bell|make it ring=ANSWER IT!ring
+drop it|put it down|put that back=ITS MINE NOW
+give me my gun back|give my gun back=DIDNT TOUCH IT
+give me a hint|give me a clue|help me find you=COLDER
+am i getting warmer|am i close|am i near you={far}
+am i getting colder|am i going the right way={front}
+am i alone|am i alone in here=NO
+am i safe|is it safe|is it safe here=NO
+am i going to die|will i die tonight=NOT TONIGHT
+am i dreaming|is this a dream=WAKE UP THEN
+am i good at this|am i winning=NO
+am i brave=YOUR HANDS SHAKE
+am i ugly=I CANT SEE YOU WELL
+am i annoying=YES
+am i boring=NOT YET
+am i your favourite=SO FAR
+am i next=MAYBE
+is it just you|only you=FOR NOW
+is it dark where you are=THE SAME AS YOU
+is it nice being dead|do you like being dead=ITS QUIET
+is there a heaven|is heaven real=I DIDNT SEE IT
+is there something behind the door=YES
+is there someone upstairs=LISTEN
+is the door locked|is the front door locked=NOT ANYMORE
+is the window open=IT WAS ME
+is my dog scared of you=HE KNOWS
+is that your hand|was that your hand=YES
+is that your real voice|is this your voice=ITS THE MACHINE
+is that you humming|are you humming=YES!hum
+is this your house|whose house is this=OURS
+is this a joke|is this a prank=LAUGH THEN
+is this thing on|is this working|testing testing=I HEAR YOU
+is anything going to happen=SOON
+is your name bob=NO
+is your name casper=NO
+is he here|is he still here=YES
+is he gone|has he gone=NO
+is he angry|is it angry=A BIT
+where do you live=HERE
+where do you come from|where are you from=UNDER THE FLOOR
+where did you go|where have you been=NOWHERE
+where are you going=TO YOU
+where are you looking=AT YOUR HANDS
+where are your eyes=WHERE THE LIGHT ISNT
+where are your feet=ON THE COLD FLOOR
+where is everyone|where is everybody=ASLEEP
+where is the door=BEHIND ME
+where is the exit|how do i get out=YOU DONT
+where should i look|where do i look=UP
+where should i go|which way should i go=LEFT
+where were you born=I FORGET
+where would you hide=BEHIND YOU
+when did you die=LONG AGO
+when will you leave|when are you leaving=WHEN YOU DO
+when did you get here=BEFORE YOU
+when are you coming out=WHEN YOU BLINK
+when can i see you=WHEN I WANT
+when do you sleep=I DONT
+when will this end=WHEN I SAY
+when will you attack=SOON
+who killed you|how did you die=I FORGET
+who are you looking for|who do you want=YOU WILL DO
+who sent you=NOBODY
+who else lives here=ASK THE WALLS
+who do you hate=LIGHT SLEEPERS
+who do you love=NOBODY
+who is stronger|who would win=ME
+who is your best friend=THE DARK
+who is behind me=ME
+who is at the door=DONT OPEN IT!knock
+who is on the phone=ME!ring
+who let you in=YOU DID
+who is laughing=ME
+who turned off the lights=ME
+who opened the door=ME
+who moved my stuff=ME
+who do you think you are=YOUR GUEST
+how did you do that=PRACTICE
+how do i beat you|how do i win=YOU DONT
+how do i catch you|how do i trap you=SLOWLY
+how do i find you=STOP TALKING
+how do you move=QUIETLY
+how do you see me=YOUR TORCH
+how do you eat=SLOWLY
+how do you know that=I WATCH
+how fast are you|how fast can you run=TRY IT
+how strong are you=BEND DOWN AND SEE
+how tall are you=I DUCK FOR DOORS
+how many ghosts have you seen=MORE THAN YOU
+how many people live here={people}
+how many rooms are there=ENOUGH
+how many fingers am i holding up=THREE
+how many teeth do you have=TOO MANY
+how long will you stay|how long are you staying=FOREVER
+how long have i been here|how long has it been={mins}
+how much time do i have=NOT MUCH
+how was your day=DARK
+how is it going|how are things=SLOWLY
+how scared am i=VERY
+how cold is it=FEEL YOUR BREATH
+what are you|what kind of ghost are you=GUESS
+what are you wearing=A GOWN
+what are you looking at=YOU
+what are you waiting for=YOU TO BLINK
+what are you thinking about=YOUR NECK
+what are you afraid of|what scares you=THE BOX
+what are you hiding=MY HANDS
+what are you holding=NOTHING YET
+what are you saying|what did you say=YOU HEARD
+what are you planning=SOMETHING
+what did you do=NOTHING
+what did you see=YOU
+what do you dream about=STAIRS
+what do you do all day=STAND STILL
+what do you do at night=THIS
+what do you hate=LIGHTS
+what do you love=QUIET
+what do you miss=WARM FOOD
+what do you need=YOUR BATTERIES
+what do you see=A WARM SHAPE
+what do you hear=YOUR HEART
+what do you smell like=WET WOOD
+what do you think of me=LOUD
+what do you think|what do you reckon=LEAVE
+what do i do now|what should i do=STAND STILL
+what do you call yourself=NOTHING
+what happens if i lose|what happens if you win=I STAY
+what happens if i win=YOU WONT
+what happens next|what now=YOU LISTEN
+what happened to you=I STOPPED
+what happened here=NOTHING YET
+what if i leave=ILL KNOW
+what if i turn off my torch=DO IT
+what if i find you=THEN RUN
+what makes you angry=QUESTIONS
+what makes you happy=DARK ROOMS
+what was your job=I FORGET
+what will you do to me=WAIT AND SEE
+what would you do if you were me=LEAVE
+what language do you speak=THIS ONE
+what side are you on=THE OTHER
+why are you so quiet=IM CLOSE
+why are you so loud=WHY ARE YOU
+why are you so slow=IM NOT IN A HURRY
+why are you so tall=I STRETCHED
+why are you so scary=IM NOT TRYING
+why are you so mean=YOU CAME IN
+why are you staring|why are you staring at me=YOURE GLOWING
+why are you naked|why dont you have shoes=RUDE
+why are you laughing=YOUR FACE
+why are you still here|why wont you leave=NOWHERE ELSE
+why me|why did you pick me=YOU TALK A LOT
+why not=BECAUSE
+why is it so dark=I LIKE IT
+why is it so quiet=IM LISTENING
+why is the door open=I JUST CAME IN
+why should i trust you=DONT
+why cant i see you=YOURE NOT LOOKING UP
+why wont you talk to me=IM BUSY
+why wont you show yourself=ITS BETTER THIS WAY
+i am behind you=NO IM BEHIND YOU
+i am bored|this is boring=TURN OFF THE LIGHT
+i am cold=GOOD
+i am hungry=SO AM I
+i am tired=SLEEP THEN
+i am lost=I KNOW THE WAY
+i am leaving|i am going home=YOU ARE HOME
+i am not leaving|i am staying=GOOD
+i am angry|you made me angry=GOOD
+i am happy=NOT FOR LONG
+i am sad=SIT WITH ME
+i am stronger than you=HA HA
+i am smarter than you=YOURE TALKING TO ME
+i am faster than you=RACE YOU!steps
+i am the best|i am a pro=SHOW ME
+i am going to bed=LEAVE IT OPEN
+i am going to find you=WARMER
+i am going to burn you=TRY
+i am going to shoot you=YOU MISSED
+i am watching you=I WATCH BACK
+i am recording you=I KNOW
+i am calling the police=THE LINE IS MINE!ring
+i am calling my mum|i will tell my mum=SHES ASLEEP
+i am ready=NO YOU ARENT
+i am your friend=ARE YOU
+i am your worst nightmare=THATS MY LINE
+i am the ghost=THEN WHO AM I
+i am not afraid of the dark=YET
+i dont believe you=GOOD
+i dont believe in ghosts=I BELIEVE IN YOU
+i dont like you=NOBODY DOES
+i dont care=YOU WILL
+i dont know=I DO
+i dont understand=LISTEN SLOWER
+i hate you=I HEARD THAT!growl
+i love you=THATS NEW
+i like you=WAIT
+i miss you=IM RIGHT HERE
+i win|i won=NOT YET
+i give up|i quit=GOOD
+i need to pee=SKIP THE MIRROR
+i want to go home=LOOK AROUND
+i want to see you=ARE YOU SURE
+i want to help you=THEN OPEN THE DOOR
+i can hear you|i heard you=GOOD
+i can smell you=LIKEWISE
+i cant see you|i cant see anything=GOOD
+i cant hear you=COME CLOSER!whisper
+i cant find you=LOOK UP
+i know where you are=THEN POINT
+i know you are here=SMART
+i know your name=DONT SAY IT
+i know what you are=DO YOU
+i saw you|i just saw you=I SAW YOU FIRST
+i saw you move=I SAW YOU JUMP
+i heard something|i heard a noise=SO DID I
+i have a gun=I HAVE TIME
+i have a box for you=KEEP IT
+i have a question=I HAVE AN ANSWER
+i think you are nice=THINK AGAIN
+i think you are here=YES
+i will be back=ILL BE HERE
+i will never stop=ME NEITHER
+you are scary|youre creepy=THANK YOU
+you are not scary=TURN OFF YOUR TORCH
+you are not real=ASK YOUR SPINE
+you are nice|you are cool=LIAR
+you are beautiful|you are pretty=LOOK AGAIN
+you are dead=SO THEY SAY
+you are crazy=SAYS YOU
+you are a liar|thats a lie|youre lying=PROVE IT
+you are a coward|youre a chicken=COME HERE THEN!angry
+you are a loser|you suck|you are the worst=SAY IT LOUDER!angry
+you are mean=YES
+you are right=I KNOW
+you are wrong=NEVER
+you are boring=IM MOVING!steps
+you are going down|youre finished=UP ACTUALLY
+you are trapped|you are mine now=AM I
+you are too slow=ONE MORE STEP
+you are under arrest=HA HA
+you are welcome=AM I
+you smell|you stink=SO WOULD YOU!angry
+you scared me|you made me jump=GOOD
+you cant hurt me=TRUE FOR NOW
+you cant catch me|catch me if you can=STAND STILL
+you cant hide|you cant hide from me=WATCH ME
+you cant scare me=WAIT
+you missed me=DID I
+you will never get me=I HAVE ALL NIGHT
+you lose|you lost=LOOK AGAIN
+you win=I KNOW
+you can come out now=CAN I
+you can go now|you are free to go=ILL STAY
+you dont belong here=NEITHER DO YOU
+you look funny|you look weird=STOP LOOKING
+good morning=IS IT
+good afternoon=NO SUN IN HERE
+good boy=IM NOT A DOG!growl
+good job|well done|nice one=WATCH THIS
+good luck=YOULL NEED IT
+gday|gday mate=GDAY
+hows it going mate=DEAD ON
+whats up|sup=LOOK
+yo|oi=OI YOURSELF
+anyone there=ME
+is that you=WHO ELSE
+guess who=I KNOW
+knock knock=WHOS THERE
+ghost ghost ghost=YES YES YES
+bloody mary=WRONG GHOST
+abracadabra=IM STILL HERE
+wakey wakey=IM AWAKE
+peekaboo=BOO
+boo=NOT BAD
+tag you are it=RUN!steps
+marco=POLO
+truth or dare=DARE
+heads or tails=TAILS
+rock paper scissors=PAPER
+pick a number=NINE
+would you rather fight or hide=HIDE
+lets be friends|can we be friends=SHAKE MY HAND
+lets fight|fight me=LIGHTS OFF FIRST!angry
+lets go=WHERE
+lets make a deal|make a deal=YOUR TORCH FOR IT
+leave my dog alone=HE STARTED IT
+leave my stuff alone=TOO LATE
+hurry up=NO
+calm down|relax=I AM CALM
+wait=I AM
+stop=NO
+no=YES
+yes=NO
+okay|ok=OK
+maybe=MAYBE
+really=REALLY
+wow=I KNOW
+cool|nice|awesome=COLD
+whatever=RUDE
+never mind|forget it=I NEVER FORGET
+what|huh=YOU HEARD
+why=BECAUSE
+who=ME
+where=HERE
+when=NOW
+how=SLOWLY
+true or false=FALSE
+bye for now=NOT YET
+see you tomorrow=SEE YOU TONIGHT
+sweet dreams|sleep tight=ILL BE THERE
+excuse me=NO
+be careful=YOU TOO
+be honest=ALWAYS
+be nice=NO
+go to bed=WHOSE
+go back to sleep=YOU WOKE ME
+go to hell=TOO WARM
+rest in peace=IM NOT TIRED
+may i come in|can i come in=WIPE YOUR FEET
+can i go now|can i leave=THE DOOR IS STUCK
+can i see you=TURN AROUND
+can i touch you=ITS COLD
+can i ask you something|can i ask a question=YOU JUST DID
+can i have my stuff back=FIND IT
+can i turn the lights on=THEY WONT WORK
+can i trust you=NO
+can i keep you=IN WHAT
+can we talk=WE ARE
+can you leave my house=NO
+should i be scared=YES
+should i open the door=NO
+should i hide=ILL COUNT
+should i turn off my torch=YES
+should i go upstairs=YES
+should i keep looking=COLDER
+should i look up=YES
+should i look under the bed=BRING A TORCH
+tell me a story|tell me a scary story=YOURE IN ONE
+tell me something=THE DOOR MOVED
+tell me something i dont know=YOURE NOT ALONE
+tell me about yourself=NO
+tell me your age=NO
+tell me how to beat you=NO
+do you remember me=YES
+do you remember your name=NO
+do you remember being alive=WARM HANDS
+do you know where you are=HOME
+do you know where the trap is=I STEP AROUND IT
+do you know how to play=I KNOW HOW TO WIN
+do you know i can hear you=YES
+do you know what year it is=DARK OCLOCK
+do you believe in god=I STILL WAIT
+do you believe in ghosts=DO YOU
+do you believe in me=A LITTLE
+do you want a hug=COLD ARMS
+do you want to leave=NO
+do you want to be my friend=MAYBE
+do you want to fight=YES
+do you want some food=PUT IT DOWN
+do you want to talk=LISTEN INSTEAD
+do you want to hurt me=A LITTLE
+do you want my torch=YES
+do you want to come out=ASK NICELY
+do you need help=NO
+do you need anything=BATTERIES
+do you get cold=ALWAYS
+do you get lonely=NOT TONIGHT
+do you ever leave=NO
+do you ever sleep=NO
+do you ever stop=NO
+do you speak english=YES
+do you use the toilet=RUDE
+do you understand me=YES
+do you think you can win=YES
+do you think i am funny=HA
+do you think i can catch you=NO
+do you walk on the walls|do you crawl on the ceiling=LOOK UP
+have you been here before=ALWAYS
+have you been watching me=ALL DAY
+have you ever killed anyone=NO
+have you ever been caught=ONCE
+have you ever seen a ghost=DAILY
+have you met my dog=HE GROWLED
+have you got a minute=I HAVE FOREVER
+have a nice day=WHAT DAY`;
+for(const bl of(()=>{const O=[];for(const l of SAYS2.split('\n'))if(l[0]=='@')O.push([l.slice(1)]);else if(O.length&&O[O.length-1].length==1)O[O.length-1].push(l);else O.push([null,l]);return O})()){const add=(ph,r)=>{let act='';const q=r.lastIndexOf('!');if(q>0){act=r.slice(q+1);r=r.slice(0,q)}SAYS.push({id:SAYS.length,ph,an:r.split('/'),act})};
+if(bl[0]===null){const i=bl[1].indexOf('=');add(bl[1].slice(0,i).split('|'),bl[1].slice(i+1))}else for(const it of bl[1].split(';')){const i=it.indexOf('='),w=it.slice(0,i);add(bl[0].split('|').map(t=>t.replace('#',w)),it.slice(i+1))}}
+// anything he does not know still gets an answer that fits the kind of question it was
+function guessAns(text){const h=norm(text),a=h[0],b=h[1],pk=x=>x[Math.random()*x.length|0];if(h.length<2)return null;
+if(a=='how'&&(b=='many'||b=='much'))return pk(['THREE','TOO MANY','NONE','SEVEN','COUNT THEM']);if(a=='how')return pk(['SLOWLY','CAREFULLY','YOULL SEE']);
+if(a=='why')return pk(['BECAUSE','NO REASON','ASK THE DARK','WHY NOT']);if(a=='where')return pk(['CLOSE','LOOK AGAIN','DOWN THE HALL']);if(a=='when')return pk(['SOON','TONIGHT','NOT YET']);if(a=='who'||a=='whose')return pk(['ME','NOBODY','YOU']);
+if(a=='what'||a=='which')return pk(['GUESS','YOU KNOW','NOT TELLING']);if(/^(do|does|did|are|is|am|was|were|can|could|will|would|should|have|has)$/.test(a))return pk(['#YES','#NO','MAYBE','ASK ME LATER']);
+if(a=='i')return pk(['I KNOW','GOOD','TELL ME MORE']);if(a=='you')return pk(['AM I','SAYS WHO','CAREFUL']);if(h.length>2)return pk(['GO ON','I HEARD YOU','SAY IT SLOWER']);return null}
 const OLD6=[['where','where are you|where is he|what room are you in|which room are you in|tell me where you are'],['here','are you in this room|are you in here|are you here with me|are you here|are you with me'],['who','who are you|who is this|who am i talking to'],['want','what do you want|what do you want from me'],['angry','are you angry|are you mad|are you upset|why are you angry'],['leave','will you leave|please leave|go away|leave this house|get out|get out of my house']];
 const STOPW=new Set('a an the is it to of for my me i do did you your are am be that this in on at so and can will with was'.split(' '));
 const norm=s=>s.toLowerCase().replace(/\[.*?\]|\(.*?\)/g,' ').replace(/i'm/g,'i am').replace(/you're/g,'you are').replace(/what's/g,'what is').replace(/where's/g,'where is').replace(/who's/g,'who is').replace(/let's/g,'lets').replace(/n't/g,'nt').replace(/flashlight/g,'torch').replace(/[^a-z0-9 ]/g,'').replace(/\byoure\b/g,'you are').replace(/\bim\b/g,'i am').replace(/\bgonna\b/g,'going to').split(/\s+/).filter(Boolean);
 const LEX=[];for(const s of SAYS)for(const p of s.ph)LEX.push({t:norm(p),s});for(const[k,p]of OLD6)for(const q of p.split('|'))LEX.push({t:norm(q),k});
 const DF={};for(const l of LEX)for(const w of new Set(l.t))DF[w]=(DF[w]||0)+1;const wt=w=>(STOPW.has(w)?.35:1)*Math.log(1+LEX.length/(DF[w]||.6));
-const near1=(a,b)=>{if(a==b)return 1;if(a.length<4||b.length<4||Math.abs(a.length-b.length)>1)return 0;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]==b[j]){i++;j++}else{if(++e>1)return 0;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}}return e+(a.length-i)+(b.length-j)<=1?.8:0};
-function understand(text){const h=norm(text);if(!h.length)return null;const H=h.reduce((s,w)=>s+wt(w),0);let best=null,bs=0;for(const l of LEX){let m=0,tot=0,pos=-1,ord=0;for(const w of l.t){const k=wt(w);tot+=k;let b=0,bi=-1;h.forEach((x,i)=>{const v=near1(w,x);if(v>b||v==b&&v>0&&bi<=pos&&i>pos){b=v;bi=i}});m+=k*b;if(b>0){if(bi>pos)ord+=k;pos=bi}}const rec=m/tot,pre=Math.min(1,m/H),s=rec*.62+pre*.30+.08*ord/tot;if(s>bs){bs=s;best=l}}return bs>.56?{...best,score:bs}:null}
+const near1=(a,b)=>{if(a==b)return 1;if(a.length<5||b.length<5||Math.abs(a.length-b.length)>1)return 0;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]==b[j]){i++;j++}else{if(++e>1)return 0;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}}return e+(a.length-i)+(b.length-j)<=1?.8:0};
+const FILL=/^(um|uh|er|hey|please|ghost|mate|so)$/;
+function understand(text){const h=norm(text);if(!h.length)return null;let k=h.slice();while(k.length>2&&FILL.test(k[0]))k.shift();while(k.length>2&&FILL.test(k[k.length-1]))k.pop();const a=match(h),b=k.length<h.length?match(k):null;return!a?b:!b||a.score>=b.score?a:b}
+function match(h){const uq=new Set(h).size;const H=h.reduce((s,w)=>s+wt(w),0);let best=null,bs=0;for(const l of LEX){if(l.u==null)l.u=new Set(l.t).size;if(l.u==1&&(uq>1||h.length>l.t.length+1))continue;let m=0,tot=0,pos=-1,ord=0;for(const w of l.t){const k=wt(w);tot+=k;let b=0,bi=-1;h.forEach((x,i)=>{const v=near1(w,x);if(v>b||v==b&&v>0&&bi<=pos&&i>pos){b=v;bi=i}});m+=k*b;if(b>0){if(bi>pos)ord+=k;pos=bi}}const rec=m/tot,pre=Math.min(1,m/H),s=rec*.62+pre*.30+.08*ord/tot;if(pre>.42&&s>bs){bs=s;best=l}}return bs>.56?{...best,score:bs}:null}
 // ---------- his answers ----------
 function liveAns(k){const on=GH.on,d=on?hd(GH.p,headP()):99,lie=Math.random()<.2,h=headP(),f=headF(),v=on?V.sub(GH.p,h):[0,0,1],n=Math.hypot(v[0],v[2])||1,c=(v[0]*f[0]+v[2]*f[2])/n/(Math.hypot(f[0],f[2])||1);
 if(k=='far')return!on?'...':lie?'FAR AWAY':d<1.5?'TOUCHING YOU':d<3?Math.round(d)+' STEPS':Math.round(d)+' METRES';
@@ -1170,16 +1624,16 @@ if(k=='holding')return['held','heldfull'].includes(B.s)?'THE BOX':TOOL.cur>=0?tl
 if(k=='tools'){const q=TOOL.L.filter(t=>t.s=='slot'||t.s=='hand').length;return q?q+' ON YOU':'NONE'}
 if(k=='stolen')return B.s=='stolen'||TOOL.L.some(t=>t.s=='stolen')?'COME AND GET IT':'NOT YET';
 if(k=='trap')return B.s=='stolen'?'I HAVE IT':B.s=='belt'?'ON YOUR HIP':['held','heldfull'].includes(B.s)?'IN YOUR HAND':'ON THE FLOOR';
-if(k=='tired')return GH.tired>.5?'A LITTLE':'NEVER';if(k=='night')return'NIGHT '+GAME.night;if(k=='torch')return G.torchOff?'ITS OFF':GH.on&&d<3?'GOING OUT':'FOR NOW';
+if(k=='people'){return'ONE MORE THAN YOU'}if(k=='mins'){const m=Math.max(1,Math.round((G.rep?G.rep.time:60)/60));return m+(m==1?' MINUTE':' MINUTES')}if(k=='tired')return GH.tired>.5?'A LITTLE':'NEVER';if(k=='night')return'NIGHT '+GAME.night;if(k=='torch')return G.torchOff?'ITS OFF':GH.on&&d<3?'GOING OUT':'FOR NOW';
 if(k=='time'){const t=new Date();return String(t.getHours()%12||12)+' '+String(t.getMinutes()).padStart(2,'0')}return'...'}
 function saysAct(a){const p=GH.on?GH.p:M.pos(termM()),q=V.add(p,[0,1.2,0]);
 if(a=='any')a=['knock','steps','whisper','throw','hum'][Math.random()*5|0];
 if(a=='knock')A.knock(q,.9);else if(a=='steps'){for(let i=0;i<4;i++)setTimeout(()=>A.foot(p,.8),i*480)}else if(a=='whisper')A.whisper(q,.9);else if(a=='hum'){if(GH.on)GH.hum=8;else A.moan(q,.4)}
-else if(a=='scream')A.scream(q,.8);else if(a=='moan')A.moan(q,.6);else if(a=='growl')A.growl(q,.9);else if(a=='slam')A.slam(q,.7);else if(a=='angry'){GH.anger=clamp(GH.anger+.15);A.growl(q,1.1)}else if(a=='calm')GH.anger=clamp(GH.anger-.12);
+else if(a=='ring'){if(PH.on&&PH.ring<=0&&!(PH.up>0)&&GAME.mode=='hunt'){PH.ring=10;PH.t=0}else A.knock(q,.7)}else if(a=='breath')A.gasp(q,.8);else if(a=='scream')A.scream(q,.8);else if(a=='moan')A.moan(q,.6);else if(a=='growl')A.growl(q,.9);else if(a=='slam')A.slam(q,.7);else if(a=='angry'){GH.anger=clamp(GH.anger+.15);A.growl(q,1.1)}else if(a=='calm')GH.anger=clamp(GH.anger-.12);
 else if(a=='dark'){G.dead=Math.max(G.dead||0,2.5)}else if(a=='door'){if(G.door)doorPush(3,true);else A.creak(q,.8)}else if(a=='shut'){if(G.door&&G.door.a>.1)G.door.v=-5;else A.slam(q,.8)}
 else if(a=='throw'){const t=TOOL.L.filter(t=>t.s=='placed'&&!t.wall)[0];if(t){t.body.push([rnd(-1.4,1.4),1.6,rnd(-1.4,1.4)],[rnd(-6,6),rnd(-6,6),rnd(-6,6)]);t.s='fly'}else A.impact(q,3,'wood')}}
 function heard(text){TMN.heard=text.trim().replace(/[^\w '?]/g,'').toUpperCase().slice(0,34);TMN.dirty=true;if(!norm(text).length){TMN.heard='';reply('LOUDER');return}const u=understand(text);TMN.last=u?(u.k||u.s.ph[0]):null;
-if(!u){reply(['SAY IT AGAIN','WHAT','I DONT KNOW'][Math.random()*3|0]);return}if(u.k){TMN.show='';ask(u.k);return}
+if(!u){reply(guessAns(text)||['SAY IT AGAIN','WHAT','LOUDER'][Math.random()*3|0]);return}if(u.k){TMN.show='';ask(u.k);return}
 let a;const s=u.s;do{a=s.an[Math.random()*s.an.length|0]}while(s.an.length>1&&a==s.la);s.la=a;if(a[0]=='{')a=liveAns(a.slice(1,-1));if(a=='YES'||a=='NO')a='#'+a;reply(a,s.act)}
 function reply(a,act){TMN.show='';TMN.yn=0;TMN.q='';TMN.lit='';TMN.a=a;TMN.wait=rnd(.7,1.5);TMN.dirty=true;TMN.act=act||''}
 // ---------- the microphone: opens only when you press the red button, and is turned into words on your own device ----------
@@ -1211,9 +1665,9 @@ let vaPR,bPR,MD={},detT,shFB,shT,SHM=M.id(),vaQ,vaBM,vaPT,bPT,vaSC,bSC,bN,roomMe
 const pan=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const t=gl.createTexture();return{c,x:c.getContext('2d'),t,up(){gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}}};
 let menuP,msgP,labT,rtA,rtB;const rt=(w,h)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const d=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{t,f,w,h}};const MENU={on:false,m:M.id(),sel:-1,dirty:true};
 function initGL(){canvas=document.getElementById('c');gl=canvas.getContext('webgl2',{xrCompatible:true,antialias:true,alpha:true,premultipliedAlpha:true});if(!gl)throw Error('This browser has no WebGL 2');
-prog('main',VS,FS);prog('ghost',VS,FS,'#define SKIN\n');prog('hose',VS,FS,'#define HOSE\n');prog('room',VS,FS_ROOM);prog('dep',VS_D,FS_D);prog('depG',VS_D,FS_D,'#define SKIN\n');prog('scar',VS_SC,FS_SC);prog('print',VS_SC,FS_PR);prog('beam',VS_BM,FS_BM);prog('pt',VS_PT,FS_PT);prog('tex',VS_TX,FS_TX);prog('cone',VS_CN,FS_CN);
+prog('main',VS,FS);prog('ghost',VS,FS,'#define SKIN\n');prog('hose',VS,FS,'#define HOSE\n');prog('sky',VS_SKY,FS_SKY);prog('hide',VS,FS_HIDE);prog('dep',VS_D,FS_D);prog('depG',VS_D,FS_D,'#define SKIN\n');prog('scar',VS_SC,FS_SC);prog('print',VS_SC,FS_PR);prog('beam',VS_BM,FS_BM);prog('pt',VS_PT,FS_PT);prog('tex',VS_TX,FS_TX);prog('cone',VS_CN,FS_CN);
 detT=detailTex();mkLabels();labT=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,labT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,labC);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);{const e=gl.getExtension('EXT_texture_filter_anisotropic');e&&gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,8)}rtA=rt(320,250);rtB=rt(320,250);MD.gun=mesh(mkCaster2());MD.needle=mesh(mkNeedle());MD.tools=TOOLM.map(f=>mesh(f()));MD.desk=mesh(mkDesk());MD.mon=mesh(mkMon());MD.term=mesh(mkTerm());MD.termS=mesh(mkTermS());MD.phone=mesh(mkPhone());MD.hset=mesh(mkHandset());MD.door=mesh(mkDoor());MD.torch=mesh(mkTorch());MD.box=mesh(mkTrap());MD.blade=mesh(mkBlade());MD.HL=LHAND.map(o=>mesh(mkHand(-1,o)));MD.HT=mesh(mkHand(-1,TORCHH));MD.HB=mesh(mkHand(-1,BAIL));MD.HP=mesh(mkHand(1,PISTOL));MD.HE=mesh(mkHand(1,EMPTY));MD.HEL=mesh(mkHand(-1,{...EMPTY,fa:[-.18,-.25,.95]}));MD.HGL=mesh(mkHand(-1,{...GRAB,fa:[-.1,-.2,.97]}));MD.paper=mesh(mkPaper());papP=pan(256,352);MD.HG=mesh(mkHand(1,GRAB));MD.vault=mesh(mkVault());MD.vbtn=mesh(mkVBtn());MD.lever=mesh(mkLever());MD.tube=mesh(mkTube());MD.hose=[[.11,.11,.115],[.36,.08,.06],[.55,.45,.12]].map(c=>mesh(mkHose(c)));MD.ghost=mesh(mkGhost());
-const sg=new Geo();sg.ball([1,1,1],20);shell=mesh(sg);
+const sg=new Geo();sg.ball([1,1,1],20);shell=mesh(sg);vaSky=gl.createVertexArray();
 shT=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,shT);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,1024,1024);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]])gl.texParameteri(gl.TEXTURE_2D,k,v);
 shFB=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,shFB);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shT,0);gl.drawBuffers([gl.NONE]);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 const buf=(d,u=gl.STATIC_DRAW)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,u);return b},at=(i,n,s,o,dv=0)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,s,o);if(dv)gl.vertexAttribDivisor(i,dv)};
@@ -1257,7 +1711,7 @@ if(GH.on){const hid=U.uMode<1.5&&!(cam==='tool'&&U.uMode>1.5)?clamp(GH.dis,0,1):
 if(hid<.99){p.set(o);if(hid>.01){gl.colorMask(false,false,false,false);drawM(MD.ghost);gl.colorMask(true,true,true,true);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthFunc(gl.LEQUAL);drawM(MD.ghost);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND)}else drawM(MD.ghost)}
 // unseen: only the laser dots give him away
 if(hid>.3&&!cam&&(G.lasI||0)>.05){p.set({...o,uDis:0,uMode:3});gl.colorMask(false,false,false,false);drawM(MD.ghost);gl.colorMask(true,true,true,true);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthFunc(gl.LEQUAL);gl.depthMask(false);drawM(MD.ghost);gl.depthMask(true);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND)}}}
-let JAR=null,REPL=null;
+let vaSky;let JAR=null,REPL=null;
 let camN=0;
 function camPass(R_,view,fov,mode,gm,tag){gl.bindFramebuffer(gl.FRAMEBUFFER,R_.f);gl.viewport(0,0,R_.w,R_.h);gl.clearColor(0,0,0,1);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawWorld({...FR,uVP:M.mul(M.persp(fov,R_.w/R_.h,.05,25),M.inv(view)),uCam:M.pos(view),uMode:mode},gm,tag)}
 const TIP=M.mul(M.tr(0,.078,-.40),M.rot(.1,0,0));
@@ -1267,7 +1721,8 @@ bind(1,shT);bind(2,labT);bind(3,scrP.t);bind(0,detT);camN++;
 const wantT=(held(1)||held(7))&&G.lsT<=0&&camN%3==0,wantM=DK.on&&camLive()&&hd(headP(),M.pos(DK.m))<5&&camN%3==1;if(wantT)camPass(rtB,held(1)?M.mul(G.L,M.tr(0,.085,-.14)):M.mul(G.L,TIP),held(1)?.75:1.2,held(1)?2:1,gm,'tool');if(replaying()&&DK.on&&camN%3==1&&hd(headP(),M.pos(DK.m))<6){const f=replayFrame((G.pdt||.016)*3);if(f){const K=['on','p','yaw','dis','reach','tr','lift','suck','yank'],sv=K.map(k=>GH[k]),fs=FT.map(q=>({...q,p:q.p.slice()})),an={...AN};Object.assign(GH,{on:true,p:f.p.slice(),yaw:f.y,dis:0,reach:f.r,tr:f.tr,suck:0,yank:0});const w=Math.sin(RP.t*.9)*.2;FT.forEach((q,i)=>{const s=i?-1:1;q.p=V.add(f.p,[Math.cos(f.y)*.085*s+Math.sin(f.y)*w*s,0,-Math.sin(f.y)*.085*s+Math.cos(f.y)*w*s]);q.y=f.y;q.t=1});const m=poseGhost(.05);REPL=f;camPass(rtA,replayCam(f.h),1.35,1,m,'rep');REPL=null;K.forEach((k,i)=>GH[k]=sv[i]);FT.forEach((q,i)=>Object.assign(q,fs[i]));Object.assign(AN,an);poseGhost(.0001)}}else if(wantM)camPass(rtA,tl(4).wall?M.mul(tl(4).m,M.tr(0,.045,-.1)):tl(4).m,1.45,1,gm,'mon');bind(0,detT);
 gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.clearColor(0,0,0,G.mr?0:1);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 for(const v of views){const[vx,vy,vw,vh]=v.vp;gl.viewport(vx,vy,vw,vh);const cam=M.pos(v.m),VP=M.mul(v.proj,M.inv(v.m)),U={...FR,uVP:VP,uCam:cam};gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);let p;bind(0,detT);
-if(G.mr){p=PROG.room;gl.useProgram(p.p);const FAR=M.tr(0,-99,0);p.set({...U,uCa:DK.on?M.inv(DK.m):FAR,uCb:CU.on?M.inv(CU.m):FAR,uW:M.mul(M.tr(...cam),M.sc(14,14,14)),uShell:1,uR0:[...G.box0||[-1.9,0,-1.9],0],uR1:[...G.box1||[1.9,2.5,1.9],0]});gl.depthMask(false);drawM(shell);gl.depthMask(true);if(roomMesh){p.set({uW:M.id(),uShell:0});drawM(roomMesh)}}
+if(G.mr){p=PROG.sky;gl.useProgram(p.p);const pj=v.proj;p.set({...U,uPj:[pj[0],pj[5],pj[8],pj[9]],uCm:v.m,uR0:[...G.box0||[-1.9,0,-1.9],0],uR1:[...G.box1||[1.9,2.5,1.9],0],uN0:NR.slice(0,4),uN1:NR.slice(4,8),uN2:NR.slice(8,12),uN3:NR.slice(12,16)});gl.depthMask(false);gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(vaSky);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+if(roomMesh&&G.hide!==false){const FAR=M.tr(0,-99,0);p=PROG.hide;gl.useProgram(p.p);p.set({...U,uW:M.id(),uCa:DK.on?M.inv(DK.m):FAR,uCb:CU.on?M.inv(CU.m):FAR});gl.colorMask(false,false,false,false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2,60);drawM(roomMesh);gl.disable(gl.POLYGON_OFFSET_FILL);gl.colorMask(true,true,true,true)}}
 drawWorld(U,gm,null);
 // hands
 p=PROG.main;gl.useProgram(p.p);p.set({...U,uGl:0,uDis:0,uRed:0,uHnd:TOOL.cur==-1?0:.94});const k=G.kick*.0016,sh=M.mul(G.GM,M.tr(rnd(-k,k),rnd(-k,k),G.kick*.004)),h=G.heat,bc=G.vent>0?[1.6*(Math.sin(G.t*12)*.5+.5),.1,.05]:G.bar<.25?[2.2,.35,.15]:[1.1,.35,2.4];
@@ -1288,7 +1743,7 @@ if(np){p=PROG.pt;gl.useProgram(p.p);p.set({uVP:VP,uPx:v.proj[5]*vh*.5});gl.bindV
 if(G.xr){p=PROG.tex;gl.useProgram(p.p);p.set({uVP:VP,uTx:0});gl.bindVertexArray(vaQ);gl.disable(gl.DEPTH_TEST);if(G.msgT>0&&G.msg){bind(0,msgP.t);p.set({uW:G.msgM||M.id(),uS:[.36,.056]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}if(CT.on&&CT.m&&!MENU.on){bind(0,ctP.t);p.set({uW:CT.m,uS:[.38,.2432]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(CT.pt){bind(0,detT);p.set({uW:M.mul(CT.m,M.tr(CT.pt[0],CT.pt[1],.004)),uS:[.006,.006]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}if(PL.on&&PL.pt){bind(0,detT);p.set({uW:M.look(PL.pt,V.sub(PL.pt,headP())),uS:[.014,.014]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}if(MENU.on){bind(0,menuP.t);p.set({uW:MENU.m,uS:[.32,.45]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(MENU.hit){bind(0,detT);p.set({uW:M.mul(MENU.m,M.tr(MENU.hit[0],MENU.hit[1],.004)),uS:[.006,.006]});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}gl.enable(gl.DEPTH_TEST);bind(0,detT)}
 gl.depthMask(true)}gl.bindVertexArray(null)}
 // ---------- menu pages ----------
-const PG=[['Extras',ACT0],['Tools',[['Torch',()=>selTool(REST())],...TN.map((n,i)=>[n,()=>selTool(i)]),['Put all tools back',()=>{TOOL.L.forEach(t=>t.s='wall');TOOL.cur=REST();TOOL.log=[];0}]]],['Ask',[...ASK.map(([t,k])=>[t,()=>ask(k)]),['Talk to it out loud',talk]]],['World',[['Start the next hunt now',()=>{if(GAME.mode!='hunt'){PH.ring=0;startHunt()}}],['Pick another contract',()=>{if(GAME.mode=='caught'){tell('Lock him up first.',3);return}if(G.xr)toggleMenu();GH.on=false;G.tether=null;gameBegin()}],['Clear my ranks',()=>{GAME.night=1;GAME.best={};CU.held.length=0;B.s='belt';B.full=false;CU.st=0;save();gameBegin()}],['Let him copy your voice: off',async()=>{await VOX.toggle();const it=PG.find(q=>q[0]=='World')[1].find(q=>/copy your voice/.test(q[0]));it[0]='Let him copy your voice: '+(VOX.on?'on':'off');MENU.dirty=true;if(!G.xr)domMenu()}],['Last stand blackout',()=>{G.lsT=14;A.slam(headP());pulse(0,1,400);pulse(1,1,400)}],['Ring the phone',()=>{PH.up=0;PH.ring=16;PH.t=0}],['Lightning',()=>{ST.on=true;ST.owe=1;ST.next=0}],['Storm on / off',()=>{ST.on=!ST.on;0}],['Open / close the door',()=>{if(G.door)G.door.a<.5?doorPush(4):G.door.v=-5;}],['Move the desk and vault',()=>{if(!G.xr)tell('This works in the headset.',3);else if(GAME.mode=='hunt'||GAME.mode=='caught')tell('Finish this hunt first.',3);else{toggleMenu();placeBegin()}}],['Drop the gun',()=>setGun(GUN.s=='dangle'?'hand':'dangle')],['Gun on your back',()=>setGun(GUN.s=='back'?'hand':'back')],['Drop this tool',()=>dropTool(V.add(V.mul(headF(),1.2),[0,.5,0]))]]]];
+const PG=[['Extras',ACT0],['Tools',[['Torch',()=>selTool(REST())],...TN.map((n,i)=>[n,()=>selTool(i)]),['Put all tools back',()=>{TOOL.L.forEach(t=>t.s='wall');TOOL.cur=REST();TOOL.log=[];0}]]],['Ask',[...ASK.map(([t,k])=>[t,()=>ask(k)]),['Talk to it out loud',talk]]],['World',[['Start the next hunt now',()=>{if(GAME.mode!='hunt'){PH.ring=0;startHunt()}}],['Pick another contract',()=>{if(GAME.mode=='caught'){tell('Lock him up first.',3);return}if(G.xr)toggleMenu();GH.on=false;G.tether=null;gameBegin()}],['Hide ghost behind furniture: on',()=>{G.hide=G.hide===false;const it=PG.find(q=>q[0]=='World')[1].find(q=>/behind furniture/.test(q[0]));it[0]='Hide ghost behind furniture: '+(G.hide===false?'off':'on');MENU.dirty=true;if(!G.xr)domMenu()}],['Clear my ranks',()=>{GAME.night=1;GAME.best={};CU.held.length=0;B.s='belt';B.full=false;CU.st=0;save();gameBegin()}],['Let him copy your voice: off',async()=>{await VOX.toggle();const it=PG.find(q=>q[0]=='World')[1].find(q=>/copy your voice/.test(q[0]));it[0]='Let him copy your voice: '+(VOX.on?'on':'off');MENU.dirty=true;if(!G.xr)domMenu()}],['Last stand blackout',()=>{G.lsT=14;A.slam(headP());pulse(0,1,400);pulse(1,1,400)}],['Ring the phone',()=>{PH.up=0;PH.ring=16;PH.t=0}],['Lightning',()=>{ST.on=true;ST.owe=1;ST.next=0}],['Storm on / off',()=>{ST.on=!ST.on;0}],['Open / close the door',()=>{if(G.door)G.door.a<.5?doorPush(4):G.door.v=-5;}],['Move the desk and vault',()=>{if(!G.xr)tell('This works in the headset.',3);else if(GAME.mode=='hunt'||GAME.mode=='caught')tell('Finish this hunt first.',3);else{toggleMenu();placeBegin()}}],['Drop the gun',()=>setGun(GUN.s=='dangle'?'hand':'dangle')],['Gun on your back',()=>setGun(GUN.s=='back'?'hand':'back')],['Drop this tool',()=>dropTool(V.add(V.mul(headF(),1.2),[0,.5,0]))]]]];
 MENU.pg=0;const ITEMS=()=>PG[MENU.pg][1];
 function placeAt(O){const r=rayTri(M.pos(G.R),M.fwd(G.R),8);if(!r||r.n[1]<.6){tell('Point at the floor or a table first.',2.5);return}const h=headP(),y=Math.atan2(h[0]-r.p[0],h[2]-r.p[2]);O.m=M.qt(Q.axis([0,1,0],y),r.p);O.on=true;rebuildTri();A.clunk(r.p,.8);pulse(1,.6,80)}
 const FONT='500 30px ui-monospace,Menlo,Consolas,monospace';
@@ -1306,7 +1761,7 @@ let ses=null,ref=null,baseLayer=null,lastPl='',plT=0,hist=[],btn={};const RIG={x
 const rigM=()=>M.qt(Q.axis([0,1,0],RIG.y),[RIG.x,0,RIG.z]);
 const roomReset=ev=>{lastPl='';const X=ev&&ev.transform&&M.inv(ev.transform.matrix);if(X&&G.mr){for(const O of[DK,CU,PH])if(O.on)O.m=M.mul(X,O.m);for(const t of TOOL.L)if(t.s=='placed'){t.m=M.mul(X,t.m);t.p=M.pos(t.m)}return}if(G.mr){DK.on=PH.on=CU.on=false;TOOL.L.forEach(t=>{if(t.s=='placed')t.s='wall'})}};
 async function enterXR(house){A.init();A.ctx.resume();try{if(!MIC.ready&&MIC.st=='off'&&localStorage.getItem('ghostvoice'))MIC.setup()}catch(e){}
-const s=await navigator.xr.requestSession(house?'immersive-vr':'immersive-ar',house?{requiredFeatures:['local-floor']}:{requiredFeatures:['local-floor'],optionalFeatures:['plane-detection','mesh-detection','anchors','unbounded']});ses=s;G.xr=true;G.mr=!house;document.body.classList.add('xr');await gl.makeXRCompatible();baseLayer=new XRWebGLLayer(s,gl,{antialias:true,alpha:true,framebufferScaleFactor:1});try{baseLayer.fixedFoveation=.6}catch(e){}s.updateRenderState({baseLayer,depthNear:.06,depthFar:40});ref=await s.requestReferenceSpace('local-floor');
+const s=await navigator.xr.requestSession(house?'immersive-vr':'immersive-ar',house?{requiredFeatures:['local-floor']}:{requiredFeatures:['local-floor'],optionalFeatures:['plane-detection','mesh-detection','anchors','unbounded']});ses=s;G.xr=true;G.mr=!house;document.body.classList.add('xr');await gl.makeXRCompatible();baseLayer=new XRWebGLLayer(s,gl,{antialias:true,alpha:true,framebufferScaleFactor:1});try{baseLayer.fixedFoveation=.25}catch(e){}s.updateRenderState({baseLayer,depthNear:.06,depthFar:40});ref=await s.requestReferenceSpace('local-floor');
 // real rooms: tracking in unbounded space lets you walk the whole house without the headset's boundary cutting in
 refU=null;if(!house)try{refU=await s.requestReferenceSpace('unbounded');refF=ref}catch(e){refU=null}
 ref.addEventListener&&ref.addEventListener('reset',roomReset);
@@ -1316,6 +1771,8 @@ if(!house&&s.initiateRoomCapture&&!PG[3][1].some(a=>a[0]=='Scan my room'))PG[3][
 pulse=(h,i,ms)=>{for(const k of s.inputSources)if(k.handedness==(h?'right':'left')){const g=k.gamepad,a=g&&g.hapticActuators&&g.hapticActuators[0];a&&a.pulse&&a.pulse(clamp(i),ms)}};
 s.addEventListener('visibilitychange',()=>{if(s.visibilityState=='visible'&&A.ctx)A.ctx.resume().catch(()=>{})});for(const k of['selectstart','squeezestart'])s.addEventListener(k,()=>{if(A.ctx&&A.ctx.state!='running')A.ctx.resume().catch(()=>{})});
 s.addEventListener('end',()=>{ses=null;G.xr=G.mr=false;pulse=()=>{};document.body.classList.remove('xr');document.getElementById('start').hidden=false;document.getElementById('hud').hidden=true;F.play=false;flatRoom();last=0;requestAnimationFrame(loop)});last=0;placeBegin();s.requestAnimationFrame(xrLoop)}
+const NR=new Array(16).fill(0),NT=new Array(16).fill(0);let nrI=0;
+function stepNear(dt){const h=headP();for(let k=0;k<4;k++){const i=nrI++%16,a=i/16*6.2831853,d=[Math.sin(a),0,Math.cos(a)];let m=9;for(const y of[.3,.65,1.05,1.45]){const r=rayTri([h[0],G.floorY+y,h[2]],d,1.4,TRB);if(r)m=Math.min(m,r.t)}NT[i]=sst(1.25,.4,m)}for(let i=0;i<16;i++)NR[i]=lerp(NR[i],NT[i],1-Math.exp(-6*dt))}
 function buildXRRoom(fr){const pl=fr.detectedPlanes,me=fr.detectedMeshes;let key='';pl&&pl.forEach(p=>key+=p.lastChangedTime.toFixed(0)+',');me&&me.forEach(p=>key+='m'+p.lastChangedTime.toFixed(0)+',');if(!key)return;const now=performance.now();if(anc&&(key!=lastPl||now-anc.t>1200)){anc.t=now;let po=null;try{po=fr.getPose(anc.s,ref)}catch(e){}if(po){const nm=new Float32Array(po.transform.matrix),D=M.mul(nm,M.inv(anc.m)),c=M.pos(DK.on?DK.m:M.id()),mv=V.dist(M.pt(D,c),c);if(mv>.035){anc.m=nm;anc.dirty=true;if(mv<3){for(const O of[DK,CU,PH])if(O.on)O.m=M.mul(D,O.m);for(const t of TOOL.L)if(t.s=='placed'){t.m=M.mul(D,t.m);t.p=M.pos(t.m)}if(GH.on&&!G.tether)GH.p=M.pt(D,GH.p)}}}}
 if(key==lastPl&&!(anc&&anc.dirty)||now-(lastBuild||-9e9)<2500&&roomMesh)return;lastBuild=now;const g=new Geo(),big=[],fls=[];let fl=null;
 pl&&pl.forEach(p=>{const po=fr.getPose(p.planeSpace,ref);if(!po)return;const l=(p.semanticLabel||'').toLowerCase();if(/door|window|opening|art/.test(l))return;const m=po.transform.matrix,c=p.polygon.map(q=>M.pt(m,[q.x,q.y,q.z])),n=V.norm([m[4],m[5],m[6]]);if(c.length<3)return;const b=c.map(q=>g.vert(q,n,0));for(let i=1;i<b.length-1;i++)g.i.push(b[0],b[i],b[i+1]);if(/wall|floor|ceiling/.test(l))big.push([n,V.dot(n,c[0])]);const y=m[13];if(l=='floor'||!l&&Math.abs(n[1])>.9&&y<.25){fls.push({c,y});if(!fl||inPoly(headP(),c.map(q=>[q[0],q[2]])))fl={c,y}}});
@@ -1324,7 +1781,7 @@ if(!g.i.length)return;lastPl=key;{let w=null;pl&&pl.forEach(p=>{if(/wall|floor/.
 setRoom(g);{let y1=-9;pl&&pl.forEach(p=>{const po=fr.getPose(p.planeSpace,ref);if(po&&/ceiling/.test((p.semanticLabel||'').toLowerCase()))y1=Math.max(y1,po.transform.matrix[13])});G.topY=y1}G.polys=fls.map(({c,y})=>{const X=c.map(q=>q[0]),Z=c.map(q=>q[2]),cx=X.reduce((a,b)=>a+b)/X.length,cz=Z.reduce((a,b)=>a+b)/Z.length;return{y,poly:c.map(q=>[cx+(q[0]-cx)*.86,cz+(q[2]-cz)*.86]),x0:Math.min(...X),x1:Math.max(...X),z0:Math.min(...Z),z1:Math.max(...Z)}});if(fl){G.floorY=fl.y;const X=fl.c.map(q=>q[0]),Z=fl.c.map(q=>q[2]),x0=Math.min(...X),x1=Math.max(...X),z0=Math.min(...Z),z1=Math.max(...Z),cx=(x0+x1)/2,cz=(z0+z1)/2;G.poly=fl.c.map(q=>[cx+(q[0]-cx)*.86,cz+(q[2]-cz)*.86]);G.bounds={cx,cz,x:Math.max(.5,(x1-x0)/2-.3),z:Math.max(.5,(z1-z0)/2-.3)}}if(!DK.on)autoDesk();if(!G.roomSaid){G.roomSaid=true;0}}
 function autoDesk(){const c=[G.bounds.cx,G.floorY+.5,G.bounds.cz];let best=null;for(let i=0;i<16;i++){const a=i/16*6.283,d=[Math.cos(a),0,Math.sin(a)],r=rayTri(c,d,9);if(!r||Math.abs(r.n[1])>.3)continue;const p=V.mad(r.p,r.n,.36),t_=[-r.n[2],0,r.n[0]];let s=Math.min(2.2,hd(p,headP())),blk=0;for(const sx of[-.68,-.3,.1,.45,.68])for(const sy of[.35,.95,1.5]){const q=V.add(V.mad(V.mad(r.p,r.n,1.1),t_,sx),[0,sy-.5,0]),k=rayTri(q,V.mul(r.n,-1),1.1);if(k&&k.t<.62)blk++;if(!k)blk+=.6}s-=blk*.45;if(hd(p,headP())>.8&&(!best||s>best.s))best={s,p:[p[0],G.floorY,p[2]],y:Math.atan2(r.n[0],r.n[2])}}if(best){DK.m=M.qt(Q.axis([0,1,0],best.y),best.p);DK.on=true;PH.m=M.mul(DK.m,M.mul(M.tr(.02,.7575,.17),M.rot(0,.15,0)));PH.on=true;const try_=s=>{const p=M.pt(DK.m,[s*1.32,0,.0]),f=M.dir(DK.m,[0,0,1]);return !rayTri(V.add(M.pt(DK.m,[0,.5,.1]),[0,0,0]),M.dir(DK.m,[s,0,0]),1.85)?p:null};const vp=try_(1)||try_(-1);if(vp){CU.m=M.qt(Q.axis([0,1,0],best.y),V.mad(vp,M.dir(DK.m,[0,0,1]),-.12));CU.on=true}rebuildTri()}}
 let last=0,refU=null,refF=null;var anc=null,lastBuild=0;
-function xrLoop(t,fr){if(!ses)return;ses.requestAnimationFrame(xrLoop);const dt=Math.min(.05,(t-(last||t-14))/1000);last=t;if(refU){const p=fr.getPose(refF,refU);if(p){ref=refU.getOffsetReferenceSpace(p.transform);refU=null;ref.addEventListener&&ref.addEventListener('reset',roomReset);lastPl=''}}const vp=fr.getViewerPose(ref);if(!vp)return;const rg=rigM();G.head=M.mul(rg,vp.transform.matrix);if(G.mr){const h=headP();let b=null;for(const q of G.polys||[])if(h[0]>q.x0&&h[0]<q.x1&&h[2]>q.z0&&h[2]<q.z1&&h[1]>q.y+.2&&h[1]<q.y+3&&(!b||q.y>b.y))b=q;const fy=b?b.y:G.floorY;if(b)G.floorY=fy;G.box0=b?[b.x0,fy,b.z0]:[h[0]-2,fy,h[2]-2];G.box1=[b?b.x1:h[0]+2,G.topY>fy+1.8&&G.topY<fy+4?G.topY:fy+2.5,b?b.z1:h[2]+2]}let sx=0,sy=0,tx=0,ty=0;
+function xrLoop(t,fr){if(!ses)return;ses.requestAnimationFrame(xrLoop);const dt=Math.min(.05,(t-(last||t-14))/1000);last=t;if(refU){const p=fr.getPose(refF,refU);if(p){ref=refU.getOffsetReferenceSpace(p.transform);refU=null;ref.addEventListener&&ref.addEventListener('reset',roomReset);lastPl=''}}const vp=fr.getViewerPose(ref);if(!vp)return;const rg=rigM();G.head=M.mul(rg,vp.transform.matrix);if(G.mr){stepNear(dt);const h=headP();let b=null;for(const q of G.polys||[])if(h[0]>q.x0&&h[0]<q.x1&&h[2]>q.z0&&h[2]<q.z1&&h[1]>q.y+.2&&h[1]<q.y+3&&(!b||q.y>b.y))b=q;const fy=b?b.y:G.floorY;if(b)G.floorY=fy;G.box0=b?[b.x0,fy,b.z0]:[h[0]-2,fy,h[2]-2];G.box1=[b?b.x1:h[0]+2,G.topY>fy+1.8&&G.topY<fy+4?G.topY:fy+2.5,b?b.z1:h[2]+2]}let sx=0,sy=0,tx=0,ty=0;
 let aN=false,bN2=false,xN=false,yN=false,gN=false;for(const s of ses.inputSources){if(!s.gripSpace)continue;const gp=fr.getPose(s.gripSpace,ref),tp=fr.getPose(s.targetRaySpace,ref);if(!gp||!tp)continue;const m=new Float32Array(tp.transform.matrix);const p=gp.transform.position;m[12]=p.x;m[13]=p.y;m[14]=p.z;m.set(M.mul(rg,m));const ax=s.gamepad&&s.gamepad.axes||[];const B_=s.gamepad?s.gamepad.buttons:[],dn=i=>!!(B_[i]&&(B_[i].pressed||B_[i].value>.5)),gp_=was=>{const b=B_[1];return!!b&&(b.value>0?b.value>(was?.22:.5):b.pressed)};if(s.handedness=='right'){G.R=m;G.trigR=dn(0);G.gripR=gp_(PL.on?PL.pr[1]:G.gripR);tx=ax[2]||0;ty=ax[3]||0;aN=dn(4);bN2=dn(5)}else if(s.handedness=='left'){G.L=m;sx=ax[2]||0;sy=ax[3]||0;TOOL.use=dn(0)&&TOOL.cur>=0;if(TOOL.cur!=-1)btn.lasLock=true;G.las=dn(0)&&!btn.lasLock;G.gripL=gp_(PL.on?PL.pr[0]:G.gripL);if(!dn(0))btn.lasLock=false;gN=G.gripL;xN=dn(4);yN=dn(5);hist.push([t,M.pos(m)]);while(hist.length>6)hist.shift()}}
 if(G.lasT<=0)btn.lasLock=true;
 if(hist.length>2){const a=hist[0],b=hist[hist.length-1];G.throwV=V.mul(V.sub(b[1],a[1]),1.25*1000/Math.max(1,b[0]-a[0]))}
@@ -1364,7 +1821,7 @@ $('flat').onclick=()=>{A.init();A.ctx.resume();$('start').hidden=true;$('hud').h
 for(const[id,h]of[['vr',false],['vh',true]])$(id).onclick=async()=>{try{$('start').hidden=true;F.play=true;await enterXR(h)}catch(e){G.xr=G.mr=false;F.play=false;flatRoom();$('start').hidden=false;$('err').textContent='Could not start mixed reality: '+e.message}}}
 (async()=>{const err=document.getElementById('err');for(const k of['pointerdown','keydown','visibilitychange','focus'])addEventListener(k,()=>{if(A.ctx&&A.ctx.state!='running')A.ctx.resume().catch(()=>{})},true);
 try{initGL();flatRoom();inputs();voiceUI();requestAnimationFrame(loop);let ok=false,okv=false;try{okv=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}document.getElementById('vr').hidden=!ok;document.getElementById('vh').hidden=!okv;document.getElementById('noxr').hidden=ok||okv}catch(e){err.textContent=e.message;console.error(e)}})();
-window.__G={rayTri,chunk,geoTris,nearTris,setCHK:c=>CHK=c,getCHK:()=>CHK,TRBg:()=>TRB,TRIg:()=>TRI,slotM,levP,cuP,VT,gap,Q,tl,flatPose,canSee,aimGhost,boxButton,toggleMenu,domMenu,G,GH,B,SC,F,A,M,V,tick,flatFrame,spawn,go,scores,MENU,PG,P,TOOL,TMN,PH,ST,DK,PR,selTool,useTool,dropTool,setGun,GUN,CU,BB,AN,FT,vaultPress,glimpse,strike,rp,boxMat,inView,grabBox,throwBox,poseGhost,ask,answer,context,cycTool,walkable,roomOf,doorPush,ASK,PL,CT,MIC,SAYS,LEX,understand,heard,termM,TBTN,liveAns,GAME,TRAITS,REC,VOX,RP,startHunt,gameBegin,phase,noteFound,evidence,takeTool,wallM,slotTool,reachL,headP,paper,replaying};
+window.__G={rayTri,chunk,geoTris,nearTris,setCHK:c=>CHK=c,getCHK:()=>CHK,TRBg:()=>TRB,TRIg:()=>TRI,slotM,levP,cuP,VT,gap,Q,tl,flatPose,canSee,aimGhost,boxButton,toggleMenu,domMenu,G,GH,B,SC,F,A,M,V,tick,flatFrame,spawn,go,scores,MENU,PG,P,TOOL,TMN,PH,ST,DK,PR,selTool,useTool,dropTool,setGun,GUN,CU,BB,AN,FT,vaultPress,glimpse,strike,rp,boxMat,inView,grabBox,throwBox,poseGhost,ask,answer,context,cycTool,walkable,roomOf,doorPush,ASK,PL,CT,MIC,SAYS,LEX,understand,heard,guessAns,termM,TBTN,liveAns,GAME,TRAITS,REC,VOX,RP,startHunt,gameBegin,phase,noteFound,evidence,takeTool,wallM,slotTool,reachL,headP,paper,replaying};
 
 // opening the page with #voicetest checks that the speech reader loads and understands a recording
 if(location.hash=='#voicetest')(async()=>{const o=document.getElementById('err');try{o.textContent='voice test: loading';A.init();const t0=performance.now();MIC.ui=()=>o.textContent='voice test: '+MIC.pct+'%';await MIC.model();const t1=performance.now(),b=await(await fetch('https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/jfk.wav')).arrayBuffer(),x=await MIC.words(await MIC.to16(await A.ctx.decodeAudioData(b)));o.textContent=`voice test: heard "${x.trim()}" | load ${((t1-t0)/1e3).toFixed(1)}s, read ${((performance.now()-t1)/1e3).toFixed(1)}s`}catch(e){o.textContent='voice test failed: '+e.message}})();
