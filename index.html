@@ -888,7 +888,7 @@ g.at(cx,(LY0+FLH)/2,LD1-.006,0,0,0,_=>g.box(W,FLH-LY0,.012,.003));for(const s of
 g.mat([.10,.10,.11],.6,.4);g.at(cx,(FLH+FLT)/2,LD0+.014,0,0,0,_=>g.box(W-.03,FLT-FLH,.004,.001));g.at(cx,FLH+.008,cz,0,0,0,_=>g.box(W-.03,.004,D-.03,.001));
 g.mat([.45,.46,.47],.35,.85);for(const s of[-1,1])g.at(cx+s*.10,FLH+.016,cz,0,0,0,_=>g.box(.02,.012,D-.05,.002));
 g.mat([.80,.40,.10],.45,.3);g.at(cx,LY1-.05,LD1+.001,0,0,0,_=>g.box(W-.02,.006,.002,.001));
-g.at(cx,LY1-.030,LD1+.0015,0,0,0,_=>g.decal(.26,.024,'ldl'));
+g.at(cx-.07,LY1-.030,LD1+.0015,0,0,0,_=>g.decal(.21,.020,'ldl'));
 for(const x of[-.14,.14])for(const z of[-.20,.20])g.at(cx+x,0,z,0,0,0,_=>{g.mat(STL,.35,.85);g.at(0,.078,0,-1.5708,0,0,_=>g.cyl(.009,.03,10,.002));g.mat(RUB,.85);g.at(0,.03,0,0,1.5708,0,_=>g.cyl(.030,.024,16,.006))});
 // prime button seat on top, front left
 g.at(cx+.085,LY1-.05,LD1,0,0,0,_=>{g.mat([.30,.31,.32],.3,.9);g.lathe([[0,.034],[.010,.034],[.014,.029],[.014,0]],28);g.mat([.70,.54,.08],.5);g.at(0,0,.0005,0,0,0,_=>g.ring(.038,.003,28,6))});
@@ -1577,8 +1577,8 @@ if(EX.pr&&EX.po>0){q=PROG.pr2;gl.useProgram(q.p);gl.blendFunc(gl.ONE,gl.ONE_MINU
 function dialTex(){const x=BURNP.x,c=128,a0=Math.PI*.78,a1=Math.PI*2.22,an=v=>lerp(a0,a1,v);x.fillStyle='#050505';x.fillRect(0,0,256,256);x.fillStyle='#e2d9bc';x.beginPath();x.arc(c,c,126,0,7);x.fill();const arc=(a,b,r,w,q)=>{x.strokeStyle=q;x.lineWidth=w;x.beginPath();x.arc(c,c,r,an(a),an(b));x.stroke()};arc(0,.55,94,20,'#6d7f4a');arc(.55,.8,94,20,'#cf9b2c');arc(.8,1,94,20,'#b3271a');for(let i=0;i<=20;i++){const a=an(i/20),b=i%5==0;x.strokeStyle='#1c1a14';x.lineWidth=b?5:2;x.beginPath();x.moveTo(c+Math.cos(a)*78,c+Math.sin(a)*78);x.lineTo(c+Math.cos(a)*(b?108:100),c+Math.sin(a)*(b?108:100));x.stroke()}
 x.fillStyle='#1c1a14';x.font='bold 24px "Arial Narrow",Arial';x.textAlign='center';x.fillText('PRESSURE',c,182);x.font='bold 18px "Arial Narrow",Arial';x.fillText('BAR',c,206);const w=EX.st==6?.86+.09*Math.sin(G.t*23)*Math.sin(G.t*7):EX.st==5?.42+.25*EX.lev:EX.st==4?.08+.10*(EX.sw[0]+EX.sw[1]+EX.sw[2]):EX.st==8?.02:EX.st==7?Math.max(.05,.8-EX.t*.5):.03;EX.nd=lerp(EX.nd||0,w,.14);const a=an(EX.nd);x.strokeStyle='#8f1a10';x.lineWidth=7;x.lineCap='round';x.beginPath();x.moveTo(c-Math.cos(a)*20,c-Math.sin(a)*20);x.lineTo(c+Math.cos(a)*98,c+Math.sin(a)*98);x.stroke();x.fillStyle='#1c1a14';x.beginPath();x.arc(c,c,13,0,7);x.fill();BURNP.up()}
 // ---------- the loader: chuck the trap in, prime it, pull the lever, and he bursts up into a cryo pod ----------
-const LD={st:0,t:0,flap:0,fv:0,ch:0,lev:0,lv:0,lg:null,au:0,pods:[-1,-1,-1,-1],slot:-1,k:0,fl:[0,0,0,0],pg:null,hh:-1,hk:-1,hand:0,ht:0,hatch:0,cash:0,cashT:-9,sellT:-1,bun:0,shake:0,P:null,shown:-1,pp:0,ret:null};
-const lp=o=>dkP(o),FLMAX=1.42;
+const LD={lb:new Float32Array(8),arr:[9,9,9,9],bt:9,drop:null,ppv:0,cz:0,st:0,t:0,flap:0,fv:0,ch:0,lev:0,lv:0,lg:null,au:0,pods:[-1,-1,-1,-1],slot:-1,k:0,fl:[0,0,0,0],pg:null,hh:-1,hk:-1,hand:0,ht:0,hatch:0,cash:0,cashT:-9,sellT:-1,bun:0,shake:0,P:null,shown:-1,pp:0,ret:null};
+const lp=o=>dkP(o),FLMAX=1.42,eOut=u=>1-(1-u)**3,eIn=u=>u*u*u,eBack=u=>{const c=1.9;return 1+(c+1)*(u-1)**3+c*(u-1)**2};
 const flapM=a=>M.mul(DK.m,M.mul(M.tr(LX,FLH,LD1),M.rot(a,0,0))),flapH=()=>M.pt(flapM(LD.flap),[0,FLT-FLH-.06,.035]);
 const ldLevA=()=>lerp(LV20,LV21,LD.lev),ldLevH=()=>lp([LVP2[0]+.042,LVP2[1]+Math.cos(ldLevA())*(LVL2+.01),LVP2[2]+Math.sin(ldLevA())*(LVL2+.01)]);
 const primeP=()=>lp([LX+.085,LY1-.05,LD1+.03]),hatchP=()=>lp([HBX,HBY+.27,HBZ]);
@@ -1594,8 +1594,8 @@ till(p){for(let i=0;i<7;i++)setTimeout(()=>this.click(p,.55),i*55);setTimeout(()
 function cashTex(){if(!LD.P)LD.P=pan(256,64);const x=LD.P.x;x.fillStyle='#0c0b09';x.fillRect(0,0,256,64);x.fillStyle='#ffb02e';x.font='bold 40px "Courier New",monospace';x.textAlign='center';x.fillText('$'+String(Math.round(LD.shown)).padStart(6,'0'),128,46);LD.P.up()}
 function trapIn(){const q=M.pt(M.inv(DK.m),B.p);return Math.abs(q[0]-LX)<.24&&q[1]>.10&&q[1]<.95&&q[2]>LD0&&q[2]<LD1+.22}
 function ldPrime(){if(LD.st!=2)return;if(podFull()){A.click(primeP(),1);setTimeout(()=>A.click(primeP(),1),120);LD.full=1.2;pulse(0,.4,60);return}LD.st=3;LD.t=0;LD.pp=1;A.clunk(primeP(),.8);A.chargeUp(lp([LX,.6,.2]),2.6);pulse(0,.6,60);pulse(1,.6,60)}
-function ldBurst(){const k=LD.k,i=LD.pods.indexOf(-1);LD.slot=i;LD.st=5;LD.t=0;LD.lg=null;LD.au=0;const p=lp([LX,.6,.1]);A.leverSlam(ldLevH());A.boom(p);A.fwoomp(p,1.1);A.scream(p,.7);G.fla=Math.max(G.fla||0,2.2);LD.shake=1;pulse(0,1,320);pulse(1,1,320);for(let j=0;j<30;j++)addP({p:lp([1.12,rnd(.45,.9),.30]),v:M.dir(DK.m,[rnd(-.6,.6),rnd(.8,2.6),rnd(-.6,.6)]),s:rnd(.006,.014),c:[.6,.35,1],a:-1,l:rnd(.3,.8),m:.6,g:1});smoke(lp([LX,FLT,LD1+.02]),M.dir(DK.m,[0,.2,.5]),6,.06,[.7,.7,.75],.14);B.full=false;if(!G.burnTest)gameVaulted();G.burnTest=false}
-function stepLoad(dt){if(!DK.on)return;LD.t+=dt;LD.shake=Math.max(0,LD.shake-dt*2.5);LD.full=Math.max(0,(LD.full||0)-dt);for(let i=0;i<4;i++)LD.fl[i]=Math.max(0,LD.fl[i]-dt*.6);LD.pp=Math.max(0,LD.pp-dt*3);
+function ldBurst(){const k=LD.k,i=LD.pods.indexOf(-1);LD.slot=i;LD.st=5;LD.t=0;LD.lg=null;LD.au=0;const p=lp([LX,.6,.1]);A.leverSlam(ldLevH());A.boom(p);A.fwoomp(p,1.1);A.scream(p,.7);G.fla=Math.max(G.fla||0,2.2);LD.shake=1;LD.bt=0;pulse(0,1,320);pulse(1,1,320);for(let j=0;j<30;j++)addP({p:lp([1.12,rnd(.45,.9),.30]),v:M.dir(DK.m,[rnd(-.6,.6),rnd(.8,2.6),rnd(-.6,.6)]),s:rnd(.006,.014),c:[.6,.35,1],a:-1,l:rnd(.3,.8),m:.6,g:1});smoke(lp([LX,FLT,LD1+.02]),M.dir(DK.m,[0,.2,.5]),6,.06,[.7,.7,.75],.14);B.full=false;if(!G.burnTest)gameVaulted();G.burnTest=false}
+function stepLoad(dt){if(!DK.on)return;LD.t+=dt;LD.shake=Math.max(0,LD.shake-dt*2.5);LD.full=Math.max(0,(LD.full||0)-dt);for(let i=0;i<4;i++)LD.fl[i]=Math.max(0,LD.fl[i]-dt*.6);LD.ppv+=(-LD.pp*900-LD.ppv*28)*dt;LD.pp=Math.max(-.3,LD.pp+LD.ppv*dt);
 if(LD.shown!=LD.cash){const d=LD.cash-LD.shown;LD.shown=Math.abs(d)<1?LD.cash:LD.shown+d*Math.min(1,dt*3);cashTex()}else if(!LD.P)cashTex();
 const H=G.xr?[[G.L,0,G.gripL],[G.R,1,G.gripR&&GUN.s!='hand']]:[],iv=M.inv(DK.m);
 // flap: falls open when you bring him close, shuts once he is in
@@ -1607,35 +1607,38 @@ if(LD.st==0&&B.full&&LD.flap>.8&&['heldfull','full','fly'].includes(B.s)&&trapIn
 if(LD.st==1&&LD.t>3&&LD.flap>.05){LD.flap=0;LD.st=2}
 // prime: press it with a finger
 if(LD.st==2)for(const[m,h]of H){if(V.dist(M.pt(m,[0,-.01,-.07]),primeP())<.055||V.dist(M.pos(m),primeP())<.05){ldPrime();pulse(h,.8,70);break}}
+for(let i=0;i<8;i++){const on=LD.st==3?(LD.t/2.6*8>=i+.98?1:0):LD.st==4?.55+.45*Math.sin(G.t*9-i*.9):LD.st==5&&LD.t<.4?1:0;LD.lb[i]+=(on-LD.lb[i])*Math.min(1,dt*(on>LD.lb[i]?14:5))}
 if(LD.st==3){const u=LD.t/2.6;if((LD.hp=(LD.hp||0)-dt)<0){LD.hp=.07;pulse(0,.1+.6*u,40);pulse(1,.1+.6*u,40)}LD.shake=Math.max(LD.shake,.25*u);if(Math.floor(u*8)!=Math.floor((LD.t-dt)/2.6*8))A.click(lp([LX,LY1-.02,LD1]),.4+.4*u);if(LD.t>2.6){LD.st=4;LD.t=0;A.ding(lp([LX,LY1,LD1]));A.relay(lp([LX,.5,0]))}}
 // the lever: light, springy, three clicks, then it snaps down
 {let lead=0;const armed=LD.st==4;if(LD.lg){const q=H[LD.lg.h];if(!q||!q[2]||V.dist(M.pos(q[0]),ldLevH())>.30){LD.lg=null}else{const l=M.pt(iv,M.pos(q[0]));lead=clamp((Math.atan2(l[2]-LVP2[2],l[1]-LVP2[1])+LD.lg.o-LV20)/(LV21-LV20))-LD.lev}}
 else for(const[m,h,gr]of H)if(gr&&V.dist(M.pos(m),ldLevH())<.13&&!(LD.pg&&LD.pg.h==h)&&LD.hh!=h){const l=M.pt(iv,M.pos(m));LD.lg={h,o:ldLevA()-Math.atan2(l[2]-LVP2[2],l[1]-LVP2[1])};A.clank(ldLevH(),.35);pulse(h,.6,40);break}
 if(LD.au==3)lead=armed?.6:0;const ol=LD.lev;
-if(!armed){if(LD.lg&&lead>.05&&(LD.nk=(LD.nk||0)-dt)<0){LD.nk=.4;A.clank(ldLevH(),.4,.9);pulse(LD.lg.h,.6,40)}if(LD.st!=5||LD.t>.8){LD.lev=Math.max(0,LD.lev-dt*2.2);if(ol>.3&&LD.lev<=0){A.clank(ldLevH(),.5,1.1);A.squeal(ldLevH(),.2)}}}
+if(!armed){if(LD.lg&&lead>.05&&(LD.nk=(LD.nk||0)-dt)<0){LD.nk=.4;A.clank(ldLevH(),.4,.9);pulse(LD.lg.h,.6,40)}if(LD.st!=5||LD.t>.8){if(!LD.lg){LD.lv+=(-LD.lev*70-LD.lv*6)*dt;LD.lev=clamp(LD.lev+LD.lv*dt,-.06,1)}if(ol>.05&&LD.lev<=.05&&LD.lv<-1){A.clank(ldLevH(),.5,1.1);A.squeal(ldLevH(),.2)}}}
 else{const F=Math.max(0,lead)*320,sp=2.5+3*LD.lev;LD.lv+=(F-sp-14*LD.lv)*dt*(LD.lev<.03&&F<sp?0:1);if(lead<=0)LD.lv=Math.min(LD.lv,0);if(LD.lev>.8)LD.lv=Math.max(LD.lv,0)+28*dt;if(!LD.lg&&LD.au!=3)LD.lv=Math.min(LD.lv,0)-dt*3;LD.lev=clamp(LD.lev+LD.lv*dt,0,1);if(LD.lev<=0)LD.lv=Math.max(0,LD.lv);
 if(Math.floor(LD.lev*3+1e-4)>Math.floor(ol*3+1e-4)&&LD.lev<.97){A.ratchet(ldLevH(),.5,.3);if(LD.lg)pulse(LD.lg.h,.9,35)}if(LD.lev>=.985){LD.lev=1;LD.lv=0;ldBurst()}}}
 // the burst: he streaks up the riser into his pod
-if(LD.st==5){const i=LD.slot;if(LD.t>.75&&LD.t-dt<=.75&&i>=0){LD.pods[i]=LD.k;LD.fl[i]=1;const c=lp(podC(i));A.hiss(c,.9);A.ding(c);A.clunk(c,.8);smoke(c,M.dir(DK.m,CNV),8,.05,[.85,.9,1],.16);pulse(0,.7,120);pulse(1,.7,120);save()}if(LD.t>1.8){LD.st=6;LD.t=0}}
+for(let i=0;i<4;i++)LD.arr[i]+=dt;LD.bt+=dt;
+if(LD.st==5){const i=LD.slot;if(LD.t>.75&&LD.t-dt<=.75&&i>=0){LD.pods[i]=LD.k;LD.fl[i]=1;LD.arr[i]=0;const c=lp(podC(i));A.hiss(c,.9);A.ding(c);A.clunk(c,.8);smoke(c,M.dir(DK.m,CNV),8,.05,[.85,.9,1],.16);pulse(0,.7,120);pulse(1,.7,120);save()}if(LD.t>1.8){LD.st=6;LD.t=0}}
 if(LD.st==6&&B.s!='dock'){LD.st=0;LD.t=0}
 if(LD.st==6&&LD.t>1.2&&!G.xr&&B.s=='dock'&&LD.au!=1){}
 if(LD.pend){LD.pend.t-=dt;if(LD.pend.t<=0){const a=LD.pend.a;LD.pend=null;LD.au=0;if(a=='dock'&&LD.st==0&&B.full){B.s='dock';LD.st=1;LD.t=0;LD.k=(G.trait&&G.trait.k)||0;A.clunk(lp(SEATL),1)}if(a=='grab'&&B.s=='dock')grabBox()}}
 stepPods(dt,H,iv)}
 // pods: grab the handle, twist a quarter turn, pull it out. Steam pours off it
-function stepPods(dt,H,iv){const g=LD.pg;
+function stepPods(dt,H,iv){const g=LD.pg;if(g){g.ps=lerp(g.ps||0,g.pull,1-Math.exp(-22*dt));g.ts=lerp(g.ts||0,g.tw,1-Math.exp(-22*dt));if(g.unl)g.pop=(g.pop||0)+dt}
 if(g&&!g.auto){const q=H[g.h];if(!q||!q[2]){if(g.free){}else{LD.pg=null;A.clunk(lp(podC(g.i)),.4)}}else{const m=q[0],hp=M.pos(m);if(!g.unl){const x=V.norm(M.dir(iv,M.dir(m,[1,0,0]))),a=Math.atan2(V.dot(x,CTV),x[0]);let d=a-g.a;d=Math.atan2(Math.sin(d),Math.cos(d));g.a=a;g.tw=clamp(g.tw+d,-1.6,1.6);if((g.ck=(g.ck||0)+Math.abs(d))>.35){g.ck=0;A.click(lp(podC(g.i)),.5);pulse(g.h,.35,25)}if(Math.abs(g.tw)>1.05){g.unl=true;const c=lp(podC(g.i));A.clunk(c,.9);A.hiss(c,1);smoke(c,M.dir(DK.m,CNV),10,.05,[.88,.92,1],.18);pulse(g.h,.9,90)}}
 else{const l=M.pt(iv,hp);g.pull=clamp(V.dot(V.sub(l,podC(g.i)),CNV)-g.d0,0,.30);if(g.pull>.27){takePod(g.i,g.h);LD.pg=null}}if(V.dist(hp,lp(V.add(podC(g.i),V.mul(CNV,g.pull))))>.30){LD.pg=null}}}
 if(g&&g.auto){g.tw=Math.min(1.2,g.tw+dt*4);if(g.tw>1.05&&!g.unl){g.unl=true;const c=lp(podC(g.i));A.clunk(c,.9);A.hiss(c,1);smoke(c,M.dir(DK.m,CNV),10,.05,[.88,.92,1],.18)}if(g.unl)g.pull+=dt*.7;if(g.pull>.27){takePod(g.i,0);LD.pg=null}}
 if(!LD.pg&&LD.hh<0)for(const[m,h,gr]of H){if(!gr||h==0&&inL()||LD.lg&&LD.lg.h==h)continue;for(let i=0;i<4;i++)if(LD.pods[i]>=0&&V.dist(M.pos(m),lp(V.add(podC(i),V.mul(CNV,.04))))<.085){const x=V.norm(M.dir(iv,M.dir(m,[1,0,0])));LD.pg={i,h,tw:0,a:Math.atan2(V.dot(x,CTV),x[0]),pull:0,unl:false,d0:V.dot(V.sub(M.pt(iv,M.pos(m)),podC(i)),CNV)};A.click(lp(podC(i)),.7);pulse(h,.5,40);break}if(LD.pg)break}
 // holding a pod: steam drifts off it; let go over the collection box to sell it, anywhere else and it goes back in
 if(LD.hh>=0){LD.ht+=dt;const pm=podHandM();if(LD.ht<3&&Math.random()<dt*14*(1-LD.ht/3))smoke(M.pt(pm,[0,0,-.1]),[0,-.05,0],1,.03,[.86,.9,.95],.10);
-const hb=hatchP(),dh=V.dist(M.pos(pm),hb);LD.hatch=lerp(LD.hatch,dh<.55?1:0,1-Math.exp(-8*dt));if(G.xr&&!(LD.hand?G.gripR:G.gripL)){if(dh<.32)sellPod();else putBack()}}
-else LD.hatch=lerp(LD.hatch,0,1-Math.exp(-6*dt));
+const hb=hatchP(),dh=V.dist(M.pos(pm),hb);LD.hatch=lerp(LD.hatch,dh<.55?1:0,1-Math.exp(-7*dt));if(G.xr&&!(LD.hand?G.gripR:G.gripL)){if(dh<.32)sellPod();else putBack()}}
+else LD.hatch=lerp(LD.hatch,LD.drop&&LD.drop.t<.6?1:0,1-Math.exp(-(LD.drop?9:6)*dt));
 if(LD.ret){LD.ret.t+=dt;if(LD.ret.t>.35){LD.pods[LD.ret.i]=LD.ret.k;A.clunk(lp(podC(LD.ret.i)),.7);A.hiss(lp(podC(LD.ret.i)),.4);LD.ret=null;save()}}
+if(LD.drop){const D=LD.drop;D.t+=dt;if(D.t>.62&&D.t-dt<=.62){const p=hatchP();A.slam(p,.7);A.hiss(p,.7);A.clunk(p,.6)}if(D.t>.9)LD.drop=null}
 if(LD.sellT>=0){LD.sellT+=dt;if(LD.sellT>1.3&&LD.sellT-dt<=1.3){LD.cash+=LD.sv;LD.bun=1;LD.cashT=G.t;const c=lp([HBX,HBY-.12,HBZ+.2]);A.till(c);A.servo(c,.5,.3);setTimeout(()=>A.pat(c,.7),300);pulse(0,.5,80);save()}if(LD.sellT>2)LD.sellT=-1}LD.bun=Math.max(0,LD.bun-dt*1.6)}
 function takePod(i,h){LD.hk=LD.pods[i];LD.pods[i]=-1;LD.hh=h;LD.hand=h;LD.ht=0;LD.si=i;const c=lp(podC(i));A.hiss(c,.8);A.clunk(c,.5);pulse(h,.8,80);save()}
 function putBack(){const i=LD.pods[LD.si]<0?LD.si:LD.pods.indexOf(-1);LD.ret={i,k:LD.hk,t:0};LD.hh=-1;LD.hk=-1;A.click(lp(podC(i)),.5)}
-function sellPod(){LD.sv=podVal(LD.hk);LD.hh=-1;LD.hk=-1;LD.sellT=0;const p=hatchP();A.slam(p,.7);A.hiss(p,.7);setTimeout(()=>A.clunk(p,.6),350);pulse(0,.6,80);pulse(1,.4,60)}
+function sellPod(){LD.sv=podVal(LD.hk);LD.drop={m:podHandM(),k:LD.hk,t:0};LD.hh=-1;LD.hk=-1;LD.sellT=0;pulse(0,.6,80);pulse(1,.4,60)}
 // on a screen, E does the next thing
 function loadPress(){if(!DK.on)return false;const h=headP(),c=lp([LX,.9,.2]),ch=lp([HBX,.7,0]),look=p=>hd(h,p)<1.8&&V.dot(V.norm(V.sub(p,h)),headF())>.4;
 if(LD.hh>=0){if(look(ch)||hd(h,ch)<1.2){sellPod();return true}putBack();return true}
@@ -1645,22 +1648,26 @@ if(LD.st==2){ldPrime();return true}if(LD.st==4){LD.au=3;return true}
 if((LD.st==0||LD.st==6)&&B.s=='dock'&&!B.full){LD.au=1;LD.pend={a:'grab',t:.5};return true}
 const i=LD.pods.findIndex(k=>k>=0);if(i>=0&&!LD.pg){LD.pg={i,h:0,tw:0,pull:0,unl:false,auto:true};return true}return LD.st>0&&LD.st<6}
 // drawing
-function drawLoad(p,em){const pl=.5+.5*Math.sin(G.t*7),sh=LD.shake*.004,J=M.mul(DK.m,M.tr(rnd(-sh,sh),0,rnd(-sh,sh)));
-const ring=LD.st==3?LD.t/2.6:LD.st==4?1:0,blink=Math.sin(G.t*9)>0?1:.1;p.set({uW:J,uEm:em({1:LD.full>0?[2.4*blink,.1,.05]:LD.st==2?[2.2*pl,1.0*pl,.08]:[.06,.04,.02]})});drawM(MD.trol);
+function drawLoad(p,em){const pl=.5+.5*Math.sin(G.t*7),sh=LD.shake*.0035,T=G.t,kick=.016*Math.exp(-LD.bt*7)*Math.sin(LD.bt*34),sq=LD.st==4?sst(.8,1,LD.lev):0,J=M.mul(DK.m,M.mul(M.tr(LX+sh*(Math.sin(T*37)+.5*Math.sin(T*53)),kick+sh*.4*Math.sin(T*61),sh*(Math.sin(T*43)+.5*Math.sin(T*71))),M.mul(M.sc(1+.008*sq,1-.02*sq+.6*kick,1+.008*sq),M.tr(-LX,0,0))));
+const blink=Math.sin(G.t*9)>0?1:.1;p.set({uW:J,uEm:em({1:LD.full>0?[2.4*blink,.1,.05]:LD.st==2?[2.2*pl,1.0*pl,.08]:[.06,.04,.02]})});drawM(MD.trol);
 p.set({uW:M.mul(flapM(LD.flap),M.tr(0,0,0)),uEm:Z12});drawM(MD.flap);
-p.set({uW:M.mul(J,M.tr(LX+.085,LY1-.05,LD1+.004-.008*LD.pp)),uEm:em({1:LD.st==2?[2.6*pl+.2,1.1*pl+.1,.1]:LD.st==3||LD.st==4?[2.4,.9,.1]:[.12,.05,.02]})});drawM(MD.prime);
-for(let i=0;i<8;i++){const a=-1.2+i/7*2.4,on=ring*8>=i+.98,x=LX+Math.sin(a)*.13,y=LY1-.055+Math.cos(a)*.0;p.set({uW:M.mul(J,M.mul(M.tr(LX-.18+i*.029,LY1-.072,LD1+.004),M.sc(.5,.5,.5))),uEm:em({1:on?(LD.st==4?[2.8*blink+.2,1.2*blink,.1]:[2.6,1.0,.1]):[.04,.02,.01]})});drawM(MD.lampB)}
+p.set({uW:M.mul(J,M.tr(LX+.085,LY1-.05,LD1+.004-.009*LD.pp)),uEm:em({1:LD.st==2?[2.6*pl+.2,1.1*pl+.1,.1]:LD.st==3||LD.st==4?[2.4,.9,.1]:[.12,.05,.02]})});drawM(MD.prime);
+for(let i=0;i<8;i++){const b=LD.lb[i];p.set({uW:M.mul(J,M.mul(M.tr(LX-.18+i*.029,LY1-.072,LD1+.004),M.sc(.5,.5,.5))),uEm:em({1:[.04+2.7*b,.02+1.1*b,.01+.1*b]})});drawM(MD.lampB)}
 p.set({uW:M.mul(J,M.mul(M.tr(...LVP2),M.rot(ldLevA(),0,0))),uEm:Z12,uLit:LD.st==4&&LD.lev<.05?.12+.12*Math.sin(G.t*7):0});drawM(MD.ldlev);p.set({uLit:0});
-for(let i=0;i<4;i++){const k=LD.pods[i],g=LD.pg&&LD.pg.i==i?LD.pg:null;if(k<0&&!(LD.ret&&LD.ret.i==i))continue;const pull=g?g.pull:LD.ret&&LD.ret.i==i?.27*(1-LD.ret.t/.35):0,tw=g?g.tw:0,m=podSlotM(i,pull,tw),f=LD.fl[i];p.set({uW:m,uEm:em({1:[.2+2.2*f,.9+1.6*f,1.3+1.2*f],3:[.10,.25,.45]})});drawM(MD.podCap);if(pull>.005)drawM(MD.podBody)}
+for(let i=0;i<4;i++){const k=LD.pods[i],g=LD.pg&&LD.pg.i==i?LD.pg:null;if(k<0&&!(LD.ret&&LD.ret.i==i))continue;const a=LD.arr[i],pop=a<.12?.02*eOut(a/.12):.02*Math.exp(-(a-.12)*9)*Math.cos((a-.12)*22),pull=(g?g.ps||0:LD.ret&&LD.ret.i==i?.27*(1-eOut(clamp(LD.ret.t/.35))):0)+pop+(g&&g.pop!=null?.012*Math.exp(-g.pop*8)*Math.cos(g.pop*25):0),tw=g?g.ts||0:0,m=podSlotM(i,pull,tw),f=LD.fl[i];p.set({uW:m,uEm:em({1:[.2+2.2*f,.9+1.6*f,1.3+1.2*f],3:[.10,.25,.45]})});drawM(MD.podCap);if(pull>.005)drawM(MD.podBody)}
 if(LD.hh>=0){p.set({uW:podHandM(),uEm:em({1:[.2,.9,1.3],3:[.10+.05*Math.sin(G.t*5),.25,.45]})});drawM(MD.podCap);drawM(MD.podBody)}
+const dm=dropM();if(dm){p.set({uW:dm,uEm:em({1:[.2,.9,1.3],3:[.10,.25,.45]})});drawM(MD.podCap);drawM(MD.podBody)}
 const Hm=M.mul(DK.m,M.tr(HBX,HBY+.258,HBZ));p.set({uW:M.mul(Hm,M.mul(M.tr(0,0,-.17),M.mul(M.rot(-1.3*LD.hatch,0,0),M.tr(0,0,.17)))),uEm:Z12});drawM(MD.hlid);
-const n=Math.min(6,Math.ceil(LD.cash/300));for(let i=0;i<n;i++){const last=i==n-1&&LD.bun>0,pp=last?[0,.08*LD.bun,.10*LD.bun]:[0,0,0];p.set({uW:M.mul(DK.m,M.mul(M.tr(HBX+(i%2?.04:-.04)+pp[0],HBY-.168+(i>>1)*.017+pp[1],HBZ+.205-pp[2]),M.rot(0,(i*.7)%.3-.15,0)))});drawM(MD.cash)}}
+const n=Math.min(6,Math.ceil(LD.cash/300));for(let i=0;i<n;i++){const last=i==n-1&&LD.bun>0,e=eBack(1-LD.bun),pp=last?[0,-.045*(1-e),.085*(1-e)]:[0,0,0];p.set({uW:M.mul(DK.m,M.mul(M.tr(HBX+(i%2?.04:-.04)+pp[0],HBY-.168+(i>>1)*.017+pp[1],HBZ+.205-pp[2]),M.rot(0,(i*.7)%.3-.15,0)))});drawM(MD.cash)}}
 function drawLoadTex(U){if(!LD.P||!DK.on)return;const q=PROG.tex;gl.useProgram(q.p);bind(0,LD.P.t);q.set({uVP:U.uVP,uTx:0,uW:M.mul(DK.m,M.tr(HBX,HBY+.05,HBZ+.1745)),uS:[.075,.019]});gl.bindVertexArray(vaQ);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);bind(0,detT)}
-function drawLoadGlass(p){const f=LD.st==5&&LD.t<.9?1-LD.t/.9:LD.st==3?.15*LD.t/2.6:LD.st==4?.15:0;p.set({uW:DK.m,uTi:[.45*f,.20*f,.9*f]});drawM(MD.riser);for(let i=0;i<4;i++){const g=LD.pg&&LD.pg.i==i?LD.pg:null;if(g&&g.pull>.005){p.set({uW:podSlotM(i,g.pull,g.tw),uTi:[.06,.10,.16]});drawM(MD.podG)}}if(LD.hh>=0){p.set({uW:podHandM(),uTi:[.08,.14,.22]});drawM(MD.podG)}p.set({uTi:[0,0,0]})}
+// the pod you let go of over the box: it glides to the lid and sinks in
+function dropM(){const D=LD.drop;if(!D||D.t>.62)return null;const a=M.pos(D.m),top=V.add(hatchP(),[0,.30,0]),u=eOut(clamp(D.t/.32)),v=eIn(clamp((D.t-.32)/.3)),p=V.add(V.mix(a,top,u),[0,-.34*v,0]),r=M.mul(M.tr(...p),M.mul(M.rot(0,0,0),M.tr(0,0,.12)));return M.mul(M.tr(...p),M.mul(M.rot(-1.5708,0,0),M.tr(0,0,.12)))}
+function drawLoadGlass(p){const f=LD.st==5&&LD.t<.9?1-LD.t/.9:LD.st==3?.15*LD.t/2.6:LD.st==4?.15:0;p.set({uW:DK.m,uTi:[.45*f,.20*f,.9*f]});drawM(MD.riser);for(let i=0;i<4;i++){const g=LD.pg&&LD.pg.i==i?LD.pg:null;if(g&&(g.ps||0)>.005){p.set({uW:podSlotM(i,g.ps,g.ts||0),uTi:[.06,.10,.16]});drawM(MD.podG)}}if(LD.hh>=0){p.set({uW:podHandM(),uTi:[.08,.14,.22]});drawM(MD.podG)}{const dm=dropM();if(dm){p.set({uW:dm,uTi:[.08,.14,.22]});drawM(MD.podG)}}p.set({uTi:[0,0,0]})}
 // the people in the pods, and the one on his way up
 function loadGhosts(S){const put=(k,m)=>{const s=.072/KINDS[k].h/(KINDS[k].sc.leg?KINDS[k].sc.leg[1]**.35:1),w=G.t*.6+k*2;S.push({k,m:M.mul(m,M.mul(M.tr(.003*Math.sin(w*1.7),.003*Math.sin(w),-.20),M.mul(M.rot(1.5708,0,0),M.mul(M.rot(.05*Math.sin(w),.8*Math.sin(w*.5),0),M.sc(s,s,s))))),pt:[...M.pt(m,[0,0,-.12]),.02],u:{uGl:1.2}})};
-if(LD.hh>=0)put(LD.hk,podHandM());if(LD.pg&&LD.pg.pull>.05)put(LD.pods[LD.pg.i],podSlotM(LD.pg.i,LD.pg.pull,LD.pg.tw));
-if(LD.st==5&&LD.t<.8){const u=clamp(LD.t/.75),P=[...RIS,V.add(podC(Math.max(0,LD.slot)),V.mul(CNV,-.1))].map(lp),f=u*(P.length-1),j=Math.min(P.length-2,f|0),q=V.mix(P[j],P[j+1],f-j),d=V.norm(V.sub(P[j+1],P[j])),r=M.look([0,0,0],d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0]),o=at3(M.mul(r,M.rot(-1.5708,0,0)),q);S.push({k:LD.k,m:M.mul(o,M.mul(M.sc(.06,.16,.06),M.tr(0,-1,0))),pt:[...q,.08],u:{uGl:1.8}})}}
+if(LD.hh>=0)put(LD.hk,podHandM());if(LD.pg&&(LD.pg.ps||0)>.05)put(LD.pods[LD.pg.i],podSlotM(LD.pg.i,LD.pg.ps,LD.pg.ts||0));
+if(LD.st==5&&LD.t<.8)for(let c=0;c<3;c++){const u=eIn(clamp(LD.t/.75-c*.05)),P=[...RIS,V.add(podC(Math.max(0,LD.slot)),V.mul(CNV,-.1))].map(lp),f=u*(P.length-1),j=Math.min(P.length-2,f|0),q=V.mix(P[j],P[j+1],f-j),d=V.norm(V.sub(P[j+1],P[j])),r=M.look([0,0,0],d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0]),o=at3(M.mul(r,M.rot(-1.5708,0,0)),q);if(u>0)S.push({k:LD.k,m:M.mul(o,M.mul(M.sc(.06,.16+.08*u,.06),M.tr(0,-1,0))),pt:[...q,.08/(c+1)],u:{uGl:1.8/(c+1)}})}
+const dm=dropM();if(dm&&LD.drop.t<.6)put(LD.drop.k,dm)}
 // ---------- tools ----------
 const TN=['EMF meter','Photo camera','Spirit box','UV torch','Wall camera','Tracker','Motion beeper','Grid net','Thermometer','Tape recorder','Chalk','Music box'];
 const TH=TN.map(()=>'');
